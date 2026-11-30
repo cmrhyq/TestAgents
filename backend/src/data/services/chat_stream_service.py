@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections import Counter
 from collections.abc import AsyncIterator
 from time import perf_counter
@@ -18,6 +19,7 @@ from src.agent.events import ErrorEvent, FinalEvent, render
 from src.agent.modes import normalize_mode
 from src.agent.runner import RunRequest
 from src.agent.runner import run as run_agent
+from src.core.config import get_config
 from src.core.database.database_manager import get_db_manager
 from src.core.logging import get_logger
 from src.data.constant.agent import AGENT_MAX_PROMPT_TAGS, AGENTS_FILE, MAX_HISTORY_MESSAGES
@@ -26,14 +28,28 @@ from src.data.models.space import Space
 from src.data.recording import AgentRunRecorder
 from src.data.schemas.conversation import ConversationCreate
 from src.data.services.conversation_service import ConversationService
+from src.data.services.conversation_title_service import ConversationTitleService
 from src.data.services.environment_service import EnvironmentService
+from src.data.services.title_generator import TitleContext
 from src.utils.json_utils import as_str_list
 
 logger = get_logger(__name__)
 
 
 class ChatStreamService:
-    """chat 会话编排：会话落库、上下文装配、事件下发、回答落库。"""
+    """chat 会话编排：会话落库、上下文装配、事件下发、回答落库。
+
+    ``title_service`` 为空时不生成 LLM 标题（测试或无状态调用）；生产入口
+    ``api/v1/chat.py`` 显式注入全局标题服务。
+    """
+
+    def __init__(self, title_service: ConversationTitleService | None = None) -> None:
+        """绑定可选的标题服务。
+
+        Args:
+            title_service: 会话标题服务；None 表示本轮不生成 LLM 标题
+        """
+        self._title_service = title_service
 
     # 落库
     def ensure_conversation(self, body) -> int:
@@ -172,9 +188,7 @@ class ChatStreamService:
             history=self.load_history(conversation_id, exclude_trailing_user=True),
         )
 
-    def _load_space(
-        self, space_id: int
-    ) -> tuple[str, int, list[dict[str, Any]], list[tuple[str, int]]]:
+    def _load_space(self, space_id: int) -> tuple[str, int, list[dict[str, Any]], list[tuple[str, int]]]:
         """读取空间名、接口数、环境清单与接口标签分布。
 
         标签分布取自已加载的接口对象，不额外发查询。已删除接口不参与统计，
@@ -293,6 +307,60 @@ class ChatStreamService:
 
     # 流式执行
 
+    def _start_title_task(
+        self,
+        body,
+        request: RunRequest,
+        conversation_id: int,
+    ) -> asyncio.Task[str | None] | None:
+        """首轮对话时并发启动标题生成。
+
+        标题只依赖首条指令，与 ReAct 循环并行；后续轮次不再触发。
+
+        Args:
+            body: ``ChatStreamRequest``
+            request: 已装配上下文
+            conversation_id: 会话主键
+
+        Returns:
+            标题任务；非首轮、未注入服务或未启用时返回 None
+        """
+        if self._title_service is None or body.conversation_id is not None or conversation_id <= 0:
+            return None
+        if not self._title_service.enabled:
+            return None
+
+        context = TitleContext(
+            conversation_id=conversation_id,
+            instruction=body.instruction,
+            space_name=request.space_name,
+            mode=request.mode,
+            space_id=request.space_id,
+            run_id=request.run_id,
+        )
+        task = asyncio.create_task(self._title_service.generate(context))
+        task.add_done_callback(_consume_title_task)
+        return task
+
+    async def _settle_title(self, task: asyncio.Task[str | None] | None) -> None:
+        """关流前有界等待标题落库。
+
+        超时不取消任务：它仍会继续跑并写库，只是本次流不再等它。客户端断连时
+        本方法不会被调用，任务同样继续。
+
+        Args:
+            task: 标题任务；可为 None
+        """
+        if task is None:
+            return
+        try:
+            timeout = get_config().title.wait_on_close_s
+            await asyncio.wait_for(asyncio.shield(task), timeout=timeout)
+        except asyncio.TimeoutError:
+            logger.info("标题任务未在关流前完成，后续落库", timeout_s=timeout)
+        except Exception as exc:
+            logger.warning("标题任务失败", error=str(exc))
+
     async def stream_answer(self, body, conversation_id: int) -> AsyncIterator[str]:
         """执行一轮 Agent 并产出 SSE 帧。
 
@@ -334,6 +402,8 @@ class ChatStreamService:
             title=(body.instruction or "").strip().replace("\n", " ")[:50],
         )
 
+        title_task = self._start_title_task(body, request, conversation_id)
+
         try:
             async for event in run_agent(request, recorder=recorder):
                 if isinstance(event, FinalEvent):
@@ -345,12 +415,14 @@ class ChatStreamService:
                     error_message = event.message
                 yield render(event, seq)
                 seq += 1
+            await self._settle_title(title_task)
         except Exception as exc:  # runner 内部已处理大多数异常，这里兜底
             logger.error("流式执行失败", error=str(exc), conversation_id=conversation_id)
             error_message = str(exc)
             failed = True
             settled = True
             yield render(ErrorEvent(message=str(exc)), seq)
+            await self._settle_title(title_task)
         finally:
             # 客户端断流时本块在 GeneratorExit 状态下执行：不能 await（抛 CancelledError）、
             # 不能 yield（抛 RuntimeError）、不能外抛（覆盖 GeneratorExit）；settled=False 记为 cancelled
@@ -377,3 +449,12 @@ class ChatStreamService:
                 )
             except Exception:
                 logger.warning("对话收尾落库异常", conversation_id=conversation_id)
+
+
+def _consume_title_task(task: asyncio.Task[str | None]) -> None:
+    """消费标题任务异常，避免断连后出现 “Task exception was never retrieved”。"""
+    if task.cancelled():
+        return
+    exc = task.exception()
+    if exc is not None:
+        logger.warning("标题任务异常", error=str(exc))

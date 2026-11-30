@@ -20,7 +20,9 @@ class LLMLog(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False, default=next_id)
     model_name: Mapped[str] = mapped_column(Text, nullable=False, comment="实际命中的模型（如 zai/glm-4-flash）")
     provider: Mapped[str] = mapped_column(Text, default="", comment="厂商（model_name 前缀）")
-    request_type: Mapped[str] = mapped_column(Text, default="", comment="调用类型：invoke/ainvoke/stream/astream/tools")
+    request_type: Mapped[str] = mapped_column(
+        Text, default="", comment="调用类型：invoke/ainvoke/stream/astream/tools/title"
+    )
     prompt_tokens: Mapped[int] = mapped_column(Integer, default=0, comment="输入 token 数")
     completion_tokens: Mapped[int] = mapped_column(Integer, default=0, comment="输出 token 数")
     total_tokens: Mapped[int] = mapped_column(Integer, default=0, comment="总 token 数")

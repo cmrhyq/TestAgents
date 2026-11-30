@@ -7,8 +7,20 @@
 
 ### Added
 
+- **会话标题改为 LLM 生成**：首轮对话并发调用 `config.title` 指定的模型，`final` 后有界
+  等待并用 CAS 落库；失败、超时或用户已改名时保留首条消息截断的兜底标题
+- `conversation.title_source` / `title_generated_at` 字段与 v5 迁移；`PUT /conversations/{id}`
+  改标题时来源置为 `manual`，自动生成不再覆盖
+- `LLMService.ainvoke` 支持按模型名调用（`model=`）与归因（`LLMAttribution`），
+  标题调用写入 `llm_log.request_type='title'`，成本可按会话归因
+- 新增 `data/constant/conversation.py`、`data/enum/conversation.py`、
+  `data/services/title_generator.py`、`data/services/conversation_title_service.py`
 - `tests/core/llm/test_llm_adapter_contract.py`：只 mock litellm Router、让真实
   `langchain-litellm` 适配器参与，锁定「必须真流式」与「归因必须落到 `llm_log`」两条契约
+
+### Changed
+
+- `ChatStreamService` 首轮启动标题任务，与 ReAct 循环并行；`api/v1/chat.py` 显式注入标题服务
 
 ### Removed
 

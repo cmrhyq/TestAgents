@@ -144,6 +144,15 @@ class TestStreaming:
         assert metadata["deployment"] == DEPLOYMENT
         assert metadata["routing_decision"]["tier"] == "SIMPLE"
 
+    async def test_aggregated_response_keeps_single_deployment(self, session_scope):
+        """`ainvoke` 聚合分片时，字符串型 metadata 不能被逐片拼接。"""
+        service = _service(session_scope, FakeRouter())
+
+        response = await service.ainvoke([HumanMessage(content="q")])
+
+        assert response.response_metadata["deployment"] == DEPLOYMENT
+        assert _rows(session_scope)[0].model_name == DEPLOYMENT
+
     async def test_llm_log_records_deployment_tier_and_cost(self, session_scope):
         router = FakeRouter()
         service = _service(session_scope, router)

@@ -22,6 +22,7 @@ from litellm import Router  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
 from src.core.config import AppConfig, get_config  # noqa: E402
+from src.core.llm.attribution import LLMAttribution  # noqa: E402
 from src.core.llm.chat_model import MetadataChatLiteLLMRouter  # noqa: E402
 from src.core.logging import get_logger  # noqa: E402
 
@@ -86,6 +87,8 @@ class LLMService:
             raise ValueError("config.yaml 中缺少 model_list 配置")
         self._router: Router | None = None
         self._model: MetadataChatLiteLLMRouter | None = None
+        # 非默认模型按名称缓存，供标题生成等“按任务选模型”的调用复用
+        self._models: dict[str, MetadataChatLiteLLMRouter] = {}
         self._session_scope = session_scope or _default_session_scope()
 
     # 属性（懒加载）
@@ -104,18 +107,40 @@ class LLMService:
 
     @property
     def model(self) -> MetadataChatLiteLLMRouter:
-        """返回 LangChain 模型实例，首次访问时构建。
+        """返回默认模型实例，首次访问时构建。
 
         ``streaming=True`` 不可省略：langchain-core 依据 ``model_fields_set`` 判定流式，
         漏传会回退 ``ainvoke``，``astream`` 退化成单个整体分片。
         """
         if self._model is None:
-            self._model = MetadataChatLiteLLMRouter(
-                router=self.router,
-                model=self._config.llm.default_model,
-                streaming=True,
-            )
+            self._model = self._new_model(self._config.llm.default_model)
         return self._model
+
+    def model_for(self, model_name: str | None = None) -> MetadataChatLiteLLMRouter:
+        """返回指定模型组对应的模型实例，按名称缓存。
+
+        Args:
+            model_name: ``model_list`` 中的 ``model_name``；None 表示默认模型
+
+        Returns:
+            绑定到该模型组的 LangChain 模型实例
+        """
+        name = model_name or self._config.llm.default_model
+        if name == self._config.llm.default_model:
+            return self.model
+        cached = self._models.get(name)
+        if cached is None:
+            cached = self._new_model(name)
+            self._models[name] = cached
+        return cached
+
+    def _new_model(self, model_name: str) -> MetadataChatLiteLLMRouter:
+        """按模型组构建开启流式的 LangChain 模型实例。"""
+        return MetadataChatLiteLLMRouter(
+            router=self.router,
+            model=model_name,
+            streaming=True,
+        )
 
     @property
     def default_model(self) -> str:
@@ -138,25 +163,65 @@ class LLMService:
         """
         return _run_async(self.ainvoke(messages, **kwargs))
 
-    async def ainvoke(self, messages: list[BaseMessage], **kwargs: Any) -> AIMessage:
+    async def ainvoke(
+        self,
+        messages: list[BaseMessage],
+        *,
+        model: str | None = None,
+        attribution: LLMAttribution | None = None,
+        **kwargs: Any,
+    ) -> AIMessage:
         """异步调用，返回完整响应。
 
         副作用：向 llm_log 写入一条统计记录，失败同样记录。
 
         Args:
             messages: LangChain 消息列表
+            model: 指定 ``model_list`` 中的模型名；None 表示默认模型
+            attribution: 统计归因；None 时按默认 ``ainvoke`` 记录
             **kwargs: 透传给底层 ``ainvoke``
 
         Returns:
             模型响应
         """
+        request_type = attribution.request_type if attribution else "ainvoke"
         start = perf_counter()
         try:
-            response = await self.model.ainvoke(messages, **kwargs)
-            self._record_usage(_model_of(response), "ainvoke", _usage_of(response), duration_ms=_elapsed_ms(start))
+            response = await self.model_for(model).ainvoke(messages, **kwargs)
+            self._record_usage(
+                _model_of(response),
+                request_type,
+                _usage_of(response),
+                duration_ms=_elapsed_ms(start),
+                space_id=attribution.space_id if attribution else None,
+                conversation_id=attribution.conversation_id if attribution else None,
+                run_id=attribution.run_id if attribution else None,
+            )
             return response
+        except asyncio.CancelledError:
+            # 标题等带超时的调用会被 wait_for 取消；留一条失败记录便于排查
+            self._record_usage(
+                model or self.default_model,
+                request_type,
+                None,
+                success=False,
+                error_message="调用被取消（超时或断连）",
+                space_id=attribution.space_id if attribution else None,
+                conversation_id=attribution.conversation_id if attribution else None,
+                run_id=attribution.run_id if attribution else None,
+            )
+            raise
         except Exception as e:
-            self._record_usage(self.default_model, "ainvoke", None, success=False, error_message=str(e))
+            self._record_usage(
+                model or self.default_model,
+                request_type,
+                None,
+                success=False,
+                error_message=str(e),
+                space_id=attribution.space_id if attribution else None,
+                conversation_id=attribution.conversation_id if attribution else None,
+                run_id=attribution.run_id if attribution else None,
+            )
             raise
 
     def stream(self, messages: list[BaseMessage], **kwargs: Any) -> Iterator[BaseMessage]:
@@ -383,7 +448,7 @@ class LLMService:
         Args:
             model_name: 实际命中的模型，如 ``zai/glm-4-flash``；不能传 Router 的路由名，
                 后者无法计价
-            request_type: 调用类型，取值 ``invoke`` / ``ainvoke`` / ``stream`` / ``astream`` / ``tools``
+            request_type: 调用类型，取值 ``invoke`` / ``ainvoke`` / ``stream`` / ``astream`` / ``tools`` / ``title``
             usage: litellm 的 usage dict，可为 None
             success: 调用是否成功
             error_message: 失败原因，入库前截断到 500 字符

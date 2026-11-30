@@ -18,7 +18,7 @@ from langchain_litellm import ChatLiteLLMRouter
 _ROUTING_METADATA_KEYS = ("deployment", "deployment_model_name", "model_group", "routing_decision")
 
 
-def _merge_routing_metadata(message: BaseMessage, metadata: Any) -> None:
+def _merge_routing_metadata(message: BaseMessage, metadata: Any) -> bool:
     """把 litellm 就地填充的归因键合并进 ``response_metadata``。
 
     就地修改 ``message``；metadata 不是 dict 或尚未填充时不做任何事。
@@ -26,12 +26,17 @@ def _merge_routing_metadata(message: BaseMessage, metadata: Any) -> None:
     Args:
         message: 待回填的完整响应或流式分片
         metadata: 传给 ``Router.acompletion`` 的 metadata，调用后由 litellm 补全
+
+    Returns:
+        是否写入了归因键
     """
     if not isinstance(metadata, dict):
-        return
+        return False
     patch = {key: metadata[key] for key in _ROUTING_METADATA_KEYS if metadata.get(key)}
-    if patch:
-        message.response_metadata = {**message.response_metadata, **patch}
+    if not patch:
+        return False
+    message.response_metadata = {**message.response_metadata, **patch}
+    return True
 
 
 class MetadataChatLiteLLMRouter(ChatLiteLLMRouter):
@@ -49,7 +54,7 @@ class MetadataChatLiteLLMRouter(ChatLiteLLMRouter):
         run_manager: AsyncCallbackManagerForLLMRun | None = None,
         **kwargs: Any,
     ) -> AsyncIterator[ChatGenerationChunk]:
-        """流式产出分片，并在产出前回填本次路由元数据。
+        """流式产出分片，并在首个分片回填本次路由元数据。
 
         Args:
             messages: LangChain 消息列表
@@ -63,8 +68,12 @@ class MetadataChatLiteLLMRouter(ChatLiteLLMRouter):
         metadata = kwargs.get("metadata")
         if not isinstance(metadata, dict):
             metadata = kwargs["metadata"] = {}
+        merged = False
         async for generation in super()._astream(messages, stop=stop, run_manager=run_manager, **kwargs):
-            _merge_routing_metadata(generation.message, metadata)
+            # 只在首个分片回填：分片聚合（ainvoke）时字符串型 metadata 会被
+            # 逐片拼接，导致 model_name 变成 N 份模型名首尾相连
+            if not merged:
+                merged = _merge_routing_metadata(generation.message, metadata)
             yield generation
 
     @property

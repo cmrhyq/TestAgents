@@ -4,7 +4,6 @@
 """
 
 import logging
-from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -31,7 +30,26 @@ def resolve_backend_path(raw: str | Path) -> Path:
 class LLMConfig(BaseModel):
     """LLM 配置。"""
 
-    default_model: str = Field(default="smart-router", description="默认模型名（对应 model_list 中的 model_name，smart-router=复杂度自动路由）")
+    default_model: str = Field(
+        default="smart-router", description="默认模型名（对应 model_list 中的 model_name，smart-router=复杂度自动路由）"
+    )
+
+
+class TitleConfig(BaseModel):
+    """会话标题生成配置。
+
+    ``model`` 为空时复用 ``llm.default_model``；标题是独立的小请求，
+    建议指向便宜模型。任何失败都回退到首条消息截断，不影响对话。
+    """
+
+    enabled: bool = Field(default=True, description="是否启用 LLM 生成会话标题")
+    model: str = Field(default="", description="标题模型名，须在 model_list 中；空表示使用默认模型")
+    max_chars: int = Field(default=24, ge=4, le=60, description="LLM 标题的最大字符数")
+    timeout_s: float = Field(
+        default=20.0, gt=0, le=60, description="标题 LLM 调用超时（秒）；首次调用含 TLS 建连，需留足"
+    )
+    wait_on_close_s: float = Field(default=2.0, ge=0, le=30, description="关流前等待标题落库的上限（秒）")
+    strategy: str = Field(default="llm", description="标题生成策略，当前仅 llm")
 
 
 class DatabaseConfig(BaseModel):
@@ -118,6 +136,7 @@ class AppConfig(BaseModel):
     """应用配置。"""
 
     llm: LLMConfig = Field(default_factory=LLMConfig)
+    title: TitleConfig = Field(default_factory=TitleConfig)
     database: DatabaseConfig = Field(default_factory=DatabaseConfig)
     chroma: ChromaConfig = Field(default_factory=ChromaConfig)
     embedding: EmbeddingConfig = Field(default_factory=EmbeddingConfig)

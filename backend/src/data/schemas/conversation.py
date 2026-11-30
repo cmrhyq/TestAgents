@@ -2,6 +2,7 @@ import json
 
 from pydantic import BaseModel, Field, field_validator
 
+from src.data.enum.conversation import TitleSource
 from src.data.schemas.common import PaginatedResponse
 from src.data.schemas.message import MessageResponse
 
@@ -69,6 +70,11 @@ class ConversationResponse(ConversationBase):
 
     id: int = Field(..., description="会话 ID")
     status: int = Field(..., description="状态：1-正常，0-已删除")
+    title_source: str = Field(
+        default=TitleSource.AUTO.value,
+        description="标题来源：auto=输入截断 / llm=模型生成 / manual=用户修改",
+    )
+    title_generated_at: str | None = Field(default=None, description="LLM 生成标题的时间")
     last_message_at: str | None = Field(default=None, description="最后一条消息时间")
     created_at: str = Field(..., description="创建时间")
     updated_at: str = Field(..., description="更新时间")

@@ -197,6 +197,9 @@ CREATE TABLE IF NOT EXISTS conversation
     id              INTEGER PRIMARY KEY,                                -- 主键，next_id() 生成
     space_id        INTEGER             DEFAULT NULL,                   -- 所属空间，space.id；可空，级联删除
     title           TEXT    NOT NULL DEFAULT '',                        -- 会话标题
+    -- 标题来源：auto=首条消息截断 / llm=模型生成 / manual=用户修改（手动标题不可被自动覆盖）
+    title_source    TEXT    NOT NULL DEFAULT 'auto',
+    title_generated_at TEXT             DEFAULT NULL,                   -- LLM 生成标题的时间；auto/manual 为 NULL
     -- v2 起 mode 归一化为小写三值（旧值 Ask/Plan/Run 已由 v2 迁移改写）
     mode            TEXT    NOT NULL DEFAULT 'agent' CHECK (mode IN ('agent', 'ask', 'plan')), -- 工作模式：与 skill_names 一起决定工具白名单
     skill_names     TEXT    NOT NULL DEFAULT '[]',                      -- 本会话选中的 skill 名 JSON 数组，空数组=不额外限制

@@ -5,6 +5,7 @@ from typing import TYPE_CHECKING
 from sqlalchemy import CheckConstraint, ForeignKey, Index, Integer, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from src.data.enum.conversation import TitleSource
 from src.data.models.base import Base, local_now
 from src.utils.id import next_id
 
@@ -31,6 +32,10 @@ class Conversation(Base):
     # 所属空间，space.id；可空，空间删除时级联删除
     space_id: Mapped[int | None] = mapped_column(Integer, ForeignKey("space.id", ondelete="CASCADE"), default=None)
     title: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    # 标题来源：auto=首条消息截断 / llm=模型生成 / manual=用户修改；手动标题不可被自动流程覆盖
+    title_source: Mapped[str] = mapped_column(Text, nullable=False, default=TitleSource.AUTO.value)
+    # LLM 生成标题的时间；auto 与 manual 标题为 None
+    title_generated_at: Mapped[str | None] = mapped_column(Text, default=None)
     # 工作模式，取值 agent / ask / plan；与 skill_names 一起决定工具白名单
     mode: Mapped[str] = mapped_column(Text, nullable=False, default="agent")
     # 本会话选中的 skill 名，JSON 数组字符串；空数组表示不额外限制

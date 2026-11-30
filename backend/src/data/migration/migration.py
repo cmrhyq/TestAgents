@@ -32,7 +32,7 @@ EXPECTED_TABLES = [
 
 
 def init_database_from_orm(manager: DatabaseManager | None = None) -> None:
-    """按 ORM 模型建表，随后执行 v2 / v3 迁移与视图创建。
+    """按 ORM 模型建表，随后执行 v2~v5 迁移与视图创建。
 
     表已存在时跳过建表；迁移本身幂等，可重复执行。
 
@@ -48,11 +48,13 @@ def init_database_from_orm(manager: DatabaseManager | None = None) -> None:
     from src.data.migration.v2_agent_migration import migrate_v2
     from src.data.migration.v3_agent_run_migration import migrate_v3
     from src.data.migration.v4_remove_report_table import migrate_v4
+    from src.data.migration.v5_title_source import migrate_v5
 
     migrate_v2(mgr.engine)
     migrate_v3(mgr.engine)
     # 必须排在 v3 之后：v3 会在历史库上重建 report 表，v4 再把它删掉
     migrate_v4(mgr.engine)
+    migrate_v5(mgr.engine)
 
     _create_views(mgr)
     logger.info("通过ORM模型初始化数据库完成", method="orm")

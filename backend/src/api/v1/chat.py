@@ -16,6 +16,7 @@ from src.core.logging import get_logger
 from src.data.constant.constants import SSE_MEDIA_TYPE
 from src.data.schemas.conversation import ChatStreamRequest
 from src.data.services.chat_stream_service import ChatStreamService
+from src.data.services.conversation_title_service import get_conversation_title_service
 
 logger = get_logger(__name__)
 
@@ -43,7 +44,7 @@ async def chat_stream(body: ChatStreamRequest) -> StreamingResponse:
         ``text/event-stream`` 响应，帧格式为 ``id:`` / ``event:`` / ``data:``；
         缺少 ``space_id`` 时流内只返回一条 error 事件，HTTP 状态仍为 200
     """
-    service = ChatStreamService()
+    service = ChatStreamService(title_service=get_conversation_title_service())
     conversation_id = await run_in_threadpool(service.ensure_conversation, body)
     headers = {**_SSE_HEADERS, "X-Conversation-Id": str(conversation_id)}
 

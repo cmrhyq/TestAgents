@@ -9,13 +9,12 @@ from __future__ import annotations
 import json
 from contextlib import contextmanager
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from src.agent.runner import RunRequest
 from src.agent.events import (
     ErrorEvent,
     FinalEvent,
@@ -25,6 +24,7 @@ from src.agent.events import (
     ToolResultEvent,
 )
 from src.agent.recording import NullRecorder
+from src.agent.runner import RunRequest
 from src.api.v1.chat import router as chat_router
 from src.data.services.chat_stream_service import ChatStreamService
 
@@ -98,8 +98,6 @@ def _spy_factory() -> tuple[_SpyRecorder, type]:
 
 def _make_body(**overrides):
     """构造 `stream_answer` 所需的请求体命名空间。"""
-    from types import SimpleNamespace as NS
-
     payload = {
         "instruction": "空间 1 有哪些接口",
         "space_id": 1,
@@ -109,7 +107,7 @@ def _make_body(**overrides):
         "environment_id": None,
     }
     payload.update(overrides)
-    return NS(**payload)
+    return SimpleNamespace(**payload)
 
 
 @pytest.fixture()
@@ -117,6 +115,16 @@ def client() -> TestClient:
     app = FastAPI()
     app.include_router(chat_router, prefix="/api/v1")
     return TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def _disable_title_service():
+    """chat.py 会注入全局标题服务；协议用例关掉它，避免触发真实 LLM。"""
+    with patch("src.api.v1.chat.get_conversation_title_service") as getter:
+        service = MagicMock()
+        service.enabled = False
+        getter.return_value = service
+        yield service
 
 
 @contextmanager
@@ -179,9 +187,7 @@ class TestStreamProtocol:
 
     def test_three_line_frame_shape(self, client):
         with patched():
-            response = client.post(
-                "/api/v1/chat/stream", json={"instruction": "问", "space_id": 1}
-            )
+            response = client.post("/api/v1/chat/stream", json={"instruction": "问", "space_id": 1})
 
         first = response.text.split("\n\n")[0].split("\n")
         assert len(first) == 3
@@ -381,3 +387,64 @@ class TestRunRecorderLifecycle:
 
         assert spy.started is None
         assert spy.finished is None
+
+
+# ---------------------------------------------------------------------------
+# 会话标题生成
+# ---------------------------------------------------------------------------
+
+
+class _FakeTitleService:
+    """记录调用参数的假标题服务。"""
+
+    enabled = True
+
+    def __init__(self, *, title: str | None = "新标题", error: Exception | None = None) -> None:
+        self._title = title
+        self._error = error
+        self.calls: list = []
+
+    async def generate(self, context):
+        self.calls.append(context)
+        if self._error is not None:
+            raise self._error
+        return self._title
+
+
+@pytest.mark.unit
+class TestTitleGeneration:
+    """首轮并发生成标题，后续轮次不重复，失败不打断流。"""
+
+    async def test_first_turn_starts_generation(self):
+        fake = _FakeTitleService()
+
+        with patched():
+            async for _ in ChatStreamService(title_service=fake).stream_answer(_make_body(conversation_id=None), 7):
+                pass
+
+        assert len(fake.calls) == 1
+        assert fake.calls[0].conversation_id == 7
+        assert fake.calls[0].instruction == "空间 1 有哪些接口"
+
+    async def test_existing_conversation_skips_generation(self):
+        fake = _FakeTitleService()
+
+        with patched():
+            async for _ in ChatStreamService(title_service=fake).stream_answer(_make_body(), 7):
+                pass
+
+        assert fake.calls == []
+
+    async def test_generation_failure_does_not_break_stream(self):
+        fake = _FakeTitleService(error=RuntimeError("boom"))
+
+        with patched() as mocks:
+            frames = [
+                frame
+                async for frame in ChatStreamService(title_service=fake).stream_answer(
+                    _make_body(conversation_id=None), 7
+                )
+            ]
+
+        assert any("event: final" in frame for frame in frames)
+        mocks.save.assert_called_once()
