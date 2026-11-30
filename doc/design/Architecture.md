@@ -409,7 +409,22 @@ allowed_tools: [get_space_endpoints, read_file]
 > 兜住归因，若只开流式而不回填，所有调用都会记成 `smart-router`、`routing_tier` 为空、
 > 成本恒为 NULL，且没有任何报错。`tests/core/llm/test_llm_adapter_contract.py` 锁定这条契约。
 
-### 7.3 Prompt 体系
+### 7.3 会话标题
+
+标题分三段产生，任何一步失败都不会阻断对话：
+
+1. **同步兜底**：首条 user 消息落库时截断为 30 字标题，`title_source=auto`；
+2. **并发精修**：首轮对话启动时并发调用一次标题模型（`config.title`），与 ReAct
+   循环重叠，不占首字节；后续轮次不再调用；
+3. **关流前落库**：`final` 之后最多等 `title.wait_on_close_s`，用 CAS
+   `UPDATE ... WHERE title_source='auto'` 写回，随后才关闭 SSE；前端现有的
+   「流结束后刷新会话列表」即可看到新标题，不需要新增 SSE 事件。
+
+CAS 保证用户重命名（`title_source=manual`）永远不被自动标题覆盖；标题调用写
+`llm_log.request_type='title'` 并带 `conversation_id`，成本可单独统计。
+用户手改走 `PUT /conversations/{id}`，服务层同步把来源置为 `manual`。
+
+### 7.4 Prompt 体系
 
 没有模板文件。system prompt 由 `agent/context.py` 按 §3.6 的顺序拼装，
 空间约定来自用户可编辑的 `AGENTS.md`，方法论来自技能正文。

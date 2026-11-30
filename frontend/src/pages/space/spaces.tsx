@@ -121,7 +121,6 @@ export default function SpacesPage() {
 
   const columns: Column<Space>[] = [
     {
-      // 名称与描述合并为一列：整块可点，描述不再是"看得见点不动"的死区
       key: "name",
       header: "名称",
       className: "w-[46%]",

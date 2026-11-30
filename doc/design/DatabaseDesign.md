@@ -290,7 +290,9 @@ WHERE tags LIKE '%"用户"%' ESCAPE '\'
 |---|---|---|---|
 | `id` | Integer | PK，非自增 | 雪花 ID |
 | `space_id` | Integer | FK → `space.id`，NULL，CASCADE | 所属空间；可空以支持无空间会话 |
-| `title` | Text | NOT NULL，default `""` | 会话标题 |
+| `title` | Text | NOT NULL，default `""` | 会话标题（首条消息截断兜底，LLM 可覆盖） |
+| `title_source` | Text | NOT NULL，default `"auto"` | 标题来源：`auto` / `llm` / `manual`；`manual` 不可被自动覆盖 |
+| `title_generated_at` | Text | NULL | LLM 生成标题的时间；`auto` / `manual` 为 NULL |
 | `mode` | Text | NOT NULL，default `"agent"` | `agent` / `ask` / `plan` |
 | `skill_names` | Text | NOT NULL，default `"[]"` | 会话选中的技能名，JSON 数组 |
 | `environment_id` | Integer | FK → `environment.id`，NULL，SET NULL | 绑定环境 |
@@ -616,6 +618,7 @@ cd backend && uv run python app.py
 
 | 日期 | 说明 |
 |---|---|
+| 2026-11-30 | v5：`conversation` 增加 `title_source` / `title_generated_at`；标题支持 LLM 生成，`manual` 来源不可被自动覆盖 |
 | 2026-11-18 | 补 §4.1：`tags` 的存取口径、LIKE 精确匹配原理、无 JSON1 时的聚合方案 |
 | 2026-11-04 | v2.0：按当前 ORM 全量重写。删除 `test_run` / `test_case` / `test_result` / `test_summary` / `report` 五张表的章节（已由 v3/v4 迁移删除）；新增 `agent_run` / `agent_tool_call`；补 `space.base_url` 已移除的说明；`llm_log` 增补 `run_id` 与 `idx_llm_log_run`；表数量由 15 更正为 12 |
 | 2026-10-21 | 补 `llm_log` 章节与归因列 |

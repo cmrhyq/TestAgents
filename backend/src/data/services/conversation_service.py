@@ -1,6 +1,7 @@
 from sqlalchemy.orm import Session
 
 from src.core.logging import get_logger
+from src.data.enum.conversation import TitleSource
 from src.data.models.base import local_now
 from src.data.models.conversation import Conversation
 from src.data.models.message import Message
@@ -12,10 +13,9 @@ from src.data.repositories import (
 )
 from src.data.schemas.conversation import ConversationCreate
 from src.data.services.base_service import BaseService
+from src.utils.text import fallback_title
 
 logger = get_logger(__name__)
-
-_TITLE_MAX_LEN = 30
 
 
 def _dump_skill_names(names: list[str] | None) -> str:
@@ -118,6 +118,12 @@ class ConversationService(BaseService[Conversation, ConversationRepository]):
             from src.agent.modes import normalize_mode
 
             fields["mode"] = normalize_mode(fields["mode"]).value
+        if "title" in fields:
+            # 用户显式改标题即视为手动：后续 LLM 生成不得覆盖
+            if fields["title"] is None:
+                fields.pop("title")
+            else:
+                fields["title_source"] = TitleSource.MANUAL.value
         return self.update(conversation_id, **fields)
 
     def delete_conversation(self, conversation_id: int) -> None:
@@ -178,6 +184,7 @@ class ConversationService(BaseService[Conversation, ConversationRepository]):
         conversation = Conversation(
             space_id=data.space_id,
             title=data.title or "",
+            title_source=TitleSource.MANUAL.value if data.title else TitleSource.AUTO.value,
             mode=normalize_mode(data.mode).value,
             skill_names=_dump_skill_names(data.skill_names),
             environment_id=data.environment_id,
@@ -194,12 +201,12 @@ class ConversationService(BaseService[Conversation, ConversationRepository]):
         """向会话追加一条消息，并同步会话元数据。
 
         副作用：写库（未提交），需调用方提交事务；同时更新会话的
-        ``last_message_at`` 与 ``updated_at``；会话标题为空且本条为 ``user``
-        消息时，按内容截断生成标题。
+        ``last_message_at`` 与 ``updated_at``；会话标题为空、来源为 ``auto`` 且本条为
+        ``user`` 消息时，按内容截断生成兜底标题（LLM 标题随后可覆盖）。
 
         Args:
             conversation_id: 会话主键
-            role: 消息角色，``user`` 时可能触发标题生成
+            role: 消息角色，``user`` 时可能触发兜底标题
             content: 消息正文
             meta: 附加元数据，JSON 字符串
 
@@ -219,23 +226,8 @@ class ConversationService(BaseService[Conversation, ConversationRepository]):
         if conversation is not None:
             conversation.last_message_at = now
             conversation.updated_at = now
-            if role == "user" and not conversation.title:
-                conversation.title = self._make_title(content)
+            if role == "user" and not conversation.title and conversation.title_source == TitleSource.AUTO.value:
+                conversation.title = fallback_title(content)
             self.conv_repo.update_entity(conversation)
 
         return message
-
-    @staticmethod
-    def _make_title(content: str) -> str:
-        """由消息内容生成会话标题，合并空白并截断。
-
-        Args:
-            content: 消息正文
-
-        Returns:
-            标题，超长时截断并追加省略号；内容为空时返回 ``新对话``
-        """
-        normalized = " ".join(content.split()).strip()
-        if len(normalized) > _TITLE_MAX_LEN:
-            return normalized[:_TITLE_MAX_LEN] + "…"
-        return normalized or "新对话"
