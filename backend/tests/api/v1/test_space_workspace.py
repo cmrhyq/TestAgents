@@ -8,7 +8,6 @@ from __future__ import annotations
 from collections.abc import Generator
 
 import pytest
-from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
@@ -28,10 +27,10 @@ def app_client(tmp_path) -> Generator[TestClient, None, None]:
     """
     engine = create_engine(f"sqlite:///{tmp_path / 'test.db'}")
     Base.metadata.create_all(engine)
-    SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
+    session_factory = sessionmaker(bind=engine, expire_on_commit=False)
 
     def _get_db() -> Generator[Session, None, None]:
-        session = SessionLocal()
+        session = session_factory()
         try:
             yield session
             session.commit()

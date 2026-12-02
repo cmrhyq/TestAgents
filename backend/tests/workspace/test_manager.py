@@ -3,7 +3,6 @@
 全部使用 `tmp_path`，不读写真实工作区目录。
 """
 
-from pathlib import Path
 
 import pytest
 

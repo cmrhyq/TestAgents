@@ -38,13 +38,13 @@ class _EchoHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(payload)
 
-    do_GET = _handle
-    do_POST = _handle
-    do_PUT = _handle
-    do_DELETE = _handle
-
     def log_message(self, *args):  # 静音
         pass
+
+
+# BaseHTTPRequestHandler 按协议通过 do_<METHOD> 派发，名称由标准库约定，不适用 pep8-naming
+for _method in ("GET", "POST", "PUT", "DELETE"):
+    setattr(_EchoHandler, f"do_{_method}", _EchoHandler._handle)
 
 
 @pytest.fixture()

@@ -51,10 +51,10 @@ def client(tmp_path) -> Generator[TestClient, None, None]:
     """返回挂载真实 app 的客户端，并替换全局工作区与服务单例。"""
     engine = create_engine(f"sqlite:///{tmp_path / 'test.db'}")
     Base.metadata.create_all(engine)
-    SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
+    session_factory = sessionmaker(bind=engine, expire_on_commit=False)
 
     def _get_db() -> Generator[Session, None, None]:
-        session = SessionLocal()
+        session = session_factory()
         try:
             yield session
             session.commit()

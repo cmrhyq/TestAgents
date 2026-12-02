@@ -532,7 +532,7 @@ class TestHeaderEncoding:
 
         encoded = _encode_header_for_wire("中文")
 
-        assert encoded.encode("latin-1") == "中文".encode("utf-8")
+        assert encoded.encode("latin-1") == "中文".encode()
 
     def test_sanitize_keeps_all_headers(self):
         from src.utils.http.request import _sanitize_headers
@@ -540,7 +540,7 @@ class TestHeaderEncoding:
         result = _sanitize_headers({"X-Test": "中文", "Accept": "application/json"})
 
         assert result["Accept"] == "application/json"
-        assert result["X-Test"].encode("latin-1") == "中文".encode("utf-8")
+        assert result["X-Test"].encode("latin-1") == "中文".encode()
 
     def test_sanitize_rejects_non_ascii_name(self):
         from src.utils.http.request import _sanitize_headers

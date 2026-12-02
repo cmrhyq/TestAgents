@@ -25,7 +25,6 @@ from src.agent.modes import policy_for
 from src.agent.runner import RunRequest, run
 from src.agent.tools.registry import ToolBundle
 
-
 # ---------------------------------------------------------------------------
 # 假模型：按剧本逐轮流式吐出 chunk
 # ---------------------------------------------------------------------------
@@ -43,7 +42,7 @@ class FakeModel:
         self.seen_messages: list[list[Any]] = []
         self.fail_with: Exception | None = None
 
-    def bind_tools(self, tools: list[BaseTool]) -> "FakeModel":
+    def bind_tools(self, tools: list[BaseTool]) -> FakeModel:
         self.bound_tools = list(tools)
         return self
 

@@ -16,7 +16,7 @@ from typing import Any
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from src.agent.recording import RunRecorder, ToolOutcome
+from src.agent.recording import ToolOutcome
 from src.core.logging import get_logger
 from src.data.constant.agent import HTTP_TOOL_NAME
 from src.data.models.base import local_now
