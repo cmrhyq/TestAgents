@@ -8,8 +8,8 @@ HTTP 状态码或响应耗时（毫秒）。
 import re
 from typing import Any
 
-from src.core.logging import get_logger
 from src.agent.tools.jsonpath import extract_jsonpath
+from src.core.logging import get_logger
 
 logger = get_logger(__name__)
 

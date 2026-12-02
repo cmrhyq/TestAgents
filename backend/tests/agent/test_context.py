@@ -3,8 +3,6 @@
 顺序约束：模式指令与 `AGENTS.md` 先于技能块；裁剪时先删技能块与记忆，保留模式规则。
 """
 
-import pytest
-
 from src.agent.context import (
     AGENT_MAX_PROMPT_CHARS,
     SpaceSnapshot,
@@ -109,7 +107,6 @@ class TestTruncation:
         assert len(prompt) <= AGENT_MAX_PROMPT_CHARS + 500
         # 规则块不应被裁剪
         assert "计划模式" not in prompt
-        assert "问答模式" not in prompt or True
         assert "执行模式" in prompt
 
     def test_mode_instruction_survives_truncation(self):

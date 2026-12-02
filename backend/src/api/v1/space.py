@@ -3,14 +3,13 @@
 空间删除为软归档，磁盘目录改名为 ``.deleted-{timestamp}`` 而非物理删除。
 """
 
-from fastapi import APIRouter, Depends, Query, UploadFile, File
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Depends, File, Query, UploadFile
 from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
-from src.data.enum import TestStatus
-from src.data.services.workflow_service import WorkflowService
 from src.api.deps import get_db
+from src.data.enum import TestStatus
 from src.data.schemas.space import (
     SpaceCreate,
     SpaceListResponse,
@@ -18,6 +17,7 @@ from src.data.schemas.space import (
     SpaceUpdate,
 )
 from src.data.services import SpaceService
+from src.data.services.workflow_service import WorkflowService
 from src.workspace.manager import get_workspace_manager
 
 router = APIRouter(prefix="/spaces", tags=["空间管理"])
