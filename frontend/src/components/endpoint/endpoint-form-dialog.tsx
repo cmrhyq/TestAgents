@@ -233,12 +233,7 @@ function EndpointFormContent({ spaceId, endpoint, onClose }: EndpointFormContent
             <Input id="ep-summary" placeholder="该接口的简要描述" {...register("summary")} />
           </FormField>
 
-          <FormField
-            id="ep-description"
-            label="描述"
-            error={errors.description?.message}
-            hint="补充用途、约束或调用注意事项；这里的内容会进入 Agent 的接口上下文"
-          >
+          <FormField id="ep-description" label="描述" error={errors.description?.message}>
             <Textarea
               id="ep-description"
               rows={2}
@@ -254,7 +249,7 @@ function EndpointFormContent({ spaceId, endpoint, onClose }: EndpointFormContent
             <label htmlFor="ep-tags" className="text-sm font-medium">
               标签
             </label>
-            <span className="text-[11px] text-muted-foreground">最多 10 个，用于分类与筛选</span>
+            <span className="text-[11px] text-muted-foreground">最多 10 个</span>
           </div>
           <TagInput
             id="ep-tags"
@@ -361,9 +356,7 @@ function EndpointFormContent({ spaceId, endpoint, onClose }: EndpointFormContent
 
       <DialogFooter className="shrink-0 items-center gap-2 border-t border-border px-6 py-3 sm:space-x-0">
         {hasErrors && (
-          <p className="mr-auto text-xs text-destructive">
-            有未完成或格式错误的字段，请检查各页签
-          </p>
+          <p className="mr-auto text-xs text-destructive">有未完成或格式错误的字段，请检查各页签</p>
         )}
         <Button type="button" variant="outline" onClick={onClose}>
           取消

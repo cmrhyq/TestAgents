@@ -52,24 +52,21 @@ export function KnowledgeTab({ spaceId }: { spaceId: string }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <p className="text-sm text-muted-foreground">
-            共 {data?.total ?? 0} 个文档 ·{' '}
-            {data?.vector_enabled ? (
-              <span className="text-foreground">向量检索已启用</span>
-            ) : (
-              <span>词法检索（向量库未启用）</span>
-            )}
-          </p>
-        </div>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm text-muted-foreground">
+          {data?.total ?? 0} 个文档 · {data?.vector_enabled ? "向量检索" : "词法检索"}
+        </p>
 
         <div className="flex items-center gap-2">
           <Button variant="outline" size="sm" onClick={() => refetch()}>
             <RefreshCw className="mr-2 h-3.5 w-3.5" />
             刷新
           </Button>
-          <Button size="sm" onClick={() => fileRef.current?.click()} disabled={uploadDocument.isPending}>
+          <Button
+            size="sm"
+            onClick={() => fileRef.current?.click()}
+            disabled={uploadDocument.isPending}
+          >
             <Upload className="mr-2 h-3.5 w-3.5" />
             {uploadDocument.isPending ? "上传中…" : "上传文档"}
           </Button>
@@ -86,9 +83,6 @@ export function KnowledgeTab({ spaceId }: { spaceId: string }) {
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="text-base">检索预览</CardTitle>
-          <p className="text-xs text-muted-foreground">
-            输入一个真实问题，看看 Agent 能召回哪些片段。
-          </p>
         </CardHeader>
         <CardContent className="space-y-2">
           <div className="flex items-center gap-2">
@@ -171,7 +165,7 @@ export function KnowledgeTab({ spaceId }: { spaceId: string }) {
               <div className="min-w-0 flex-1">
                 <span className="block truncate text-sm text-foreground">{doc.filename}</span>
                 <span className="mt-0.5 block font-mono text-[10px] text-muted-foreground/70">
-                  {formatSize(doc.size)} · {doc.chunk_count} 切片 ·{' '}
+                  {formatSize(doc.size)} · {doc.chunk_count} 切片 ·{" "}
                   {doc.index_mode === "vector" ? "向量" : "词法"}
                 </span>
                 {doc.error && (
@@ -180,7 +174,13 @@ export function KnowledgeTab({ spaceId }: { spaceId: string }) {
               </div>
 
               <Badge
-                variant={doc.status === "indexed" ? "success" : doc.status === "failed" ? "destructive" : "secondary"}
+                variant={
+                  doc.status === "indexed"
+                    ? "success"
+                    : doc.status === "failed"
+                      ? "destructive"
+                      : "secondary"
+                }
                 className="shrink-0 text-[10px]"
               >
                 {STATUS_LABELS[doc.status] ?? doc.status}

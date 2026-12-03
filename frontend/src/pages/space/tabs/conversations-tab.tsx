@@ -57,7 +57,6 @@ export function ConversationsTab({ spaceId }: { spaceId: string }) {
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">共 {data?.total ?? 0} 个会话</p>
         <Button asChild size="sm">
           <Link to={`/spaces/${spaceId}/chat`}>新建对话</Link>
         </Button>

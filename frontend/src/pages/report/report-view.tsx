@@ -60,7 +60,6 @@ export default function ReportViewPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title={run.title || `执行 ${String(run.id)}`}
-        annotation={`执行记录 ${String(run.id)}`}
         meta={<StatusBadge status={run.status} />}
         description={
           <span className="tabular-nums">
@@ -78,11 +77,7 @@ export default function ReportViewPage() {
               <RefreshCw className={cn("h-3.5 w-3.5", isFetching && "animate-spin")} />
               刷新
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => navigate(`/runs/${String(run.id)}`)}
-            >
+            <Button variant="outline" size="sm" onClick={() => navigate(`/runs/${String(run.id)}`)}>
               <ExternalLink className="h-3.5 w-3.5" />
               执行记录
             </Button>
@@ -105,17 +100,12 @@ export default function ReportViewPage() {
       </ReadoutBand>
 
       <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="text-[14px] font-semibold leading-5 text-foreground">
-            接口调用
-            <span className="ml-1.5 text-[12px] font-normal text-muted-foreground">
-              {requests.length} 条
-            </span>
-          </h2>
-          <span className="text-[12px] text-muted-foreground">
-            点击任意一行展开请求 / 响应正文（按需加载）
+        <h2 className="text-[14px] font-semibold leading-5 text-foreground">
+          接口调用
+          <span className="ml-1.5 text-[12px] font-normal text-muted-foreground">
+            {requests.length} 条
           </span>
-        </div>
+        </h2>
 
         <ReportRequestTable runId={String(run.id)} requests={requests} />
       </div>

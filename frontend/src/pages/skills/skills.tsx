@@ -8,12 +8,7 @@ import { PageHeader } from "@/components/layout/page-header.tsx";
 import { EmptyState } from "@/components/shared/empty-state.tsx";
 import { QueryErrorState } from "@/components/shared/query-error-state.tsx";
 import { SpaceSelector } from "@/components/space/space-selector.tsx";
-import {
-  useImportSkill,
-  useSkill,
-  useSkills,
-  useToggleSkill,
-} from "@/hooks/use-skills.ts";
+import { useImportSkill, useSkill, useSkills, useToggleSkill } from "@/hooks/use-skills.ts";
 import { cn } from "@/lib/utils";
 
 /**
@@ -42,7 +37,11 @@ export default function SkillsPage() {
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <SpaceSelector value={spaceId} onChange={(id) => setSpaceId(String(id))} placeholder="仅内置技能" />
+          <SpaceSelector
+            value={spaceId}
+            onChange={(id) => setSpaceId(String(id))}
+            placeholder="仅内置技能"
+          />
           <Button variant="outline" size="sm" onClick={() => refetch()}>
             <RefreshCw className="h-3.5 w-3.5" />
             刷新
@@ -122,8 +121,8 @@ export default function SkillsPage() {
 
                   {skill.allowed_tools.length > 0 && (
                     <div className="flex items-center gap-1 text-[11px] text-muted-foreground">
-                      <Wrench className="h-3 w-3" strokeWidth={1.75} />
-                      限 {skill.allowed_tools.length} 个工具
+                      <Wrench className="h-3 w-3" strokeWidth={1.75} />限{" "}
+                      {skill.allowed_tools.length} 个工具
                     </div>
                   )}
 
@@ -161,16 +160,16 @@ export default function SkillsPage() {
               <CardTitle className="flex items-center gap-2 font-mono text-[13px]">
                 <FileCode2 className="h-3.5 w-3.5 text-muted-foreground" />
                 {activeName}
+                {detail?.when_to_use && (
+                  <span className="truncate font-sans text-[12px] font-normal text-muted-foreground">
+                    {detail.when_to_use}
+                  </span>
+                )}
               </CardTitle>
               <Button variant="ghost" size="sm" onClick={() => setActiveName(null)}>
                 关闭
               </Button>
             </div>
-            {detail?.when_to_use && (
-              <p className="text-[12px] leading-5 text-muted-foreground">
-                适用场景：{detail.when_to_use}
-              </p>
-            )}
           </CardHeader>
           <CardContent>
             {detailLoading ? (

@@ -225,10 +225,6 @@ export default function ReportsPage() {
             </SelectContent>
           </Select>
         </div>
-
-        <span className="ml-auto text-[12px] leading-5 text-muted-foreground">
-          成功率按 HTTP 2xx 计算；「异常」指未拿到响应（网络错误 / 参数不合法 / 被拦截）
-        </span>
       </div>
 
       <DataTable

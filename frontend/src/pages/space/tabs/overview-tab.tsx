@@ -66,9 +66,6 @@ export function OverviewTab({ spaceId }: { spaceId: string }) {
       <Card>
         <CardHeader className="pb-2">
           <CardTitle className="text-base">工作目录</CardTitle>
-          <p className="text-xs text-muted-foreground">
-            这是 Agent 的沙箱：所有文件读写都被限制在这个目录内。
-          </p>
         </CardHeader>
         <CardContent>
           {treeLoading ? (
@@ -103,9 +100,6 @@ export function OverviewTab({ spaceId }: { spaceId: string }) {
               保存
             </Button>
           </div>
-          <p className="text-xs text-muted-foreground">
-            每次对话都会把这份内容注入 system prompt，写完即生效。
-          </p>
         </CardHeader>
         <CardContent>
           <textarea
