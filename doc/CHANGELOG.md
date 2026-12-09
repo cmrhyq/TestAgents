@@ -9,6 +9,35 @@
 
 ---
 
+## [2.2.0] - 2026-12-09 · 测试报告接口快照与断言（`Implemented`）
+
+报告里的接口名称改为执行时快照，不再按 URL 或路径反查。`send_request` 增加显式
+`endpoint_id`，工具按 ID 读取当前空间启用接口，把名称、模板路径、方法、operationId、
+标签与版本写进 `agent_tool_call`；报告页只读这些字段。接口后续改名或删除不会改写历史报告，
+未传 ID 的请求显示为「未关联接口」。
+
+同一次改动把 HTTP 结果与断言从工具层 `ok` 中拆开：`ok` 继续表示所有工具共用的执行标志，
+报告用派生的 `http_result` 判断接口结果，用 `assertion_total/passed` 计算断言通过率，
+生产环境拦截单独记 `blocked`。仪表盘顶部的近期成功率也改为 HTTP 2xx 口径。
+
+### Added
+
+- 数据库 v6 迁移：`agent_tool_call` 增加 `endpoint_*`、`request_label`、`response_time_ms`、
+  `response_content_type`、`blocked`、`assertion_*` 与接口索引
+- `send_request` 增加 `endpoint_id`、`path_params`、`assertions`、`case_name`
+- 报告统计增加 HTTP 结果分布、P50/P95、接口数、已关联/未关联请求、断言通过率与报告结论
+- 报告详情页增加接口名称、用例、结果、断言、接口分布与筛选；导出 HTML 同步
+- UI 设计准则 v3.3，同步报告页、色板、页头字号与仪表盘成功率口径
+
+### Changed
+
+- 接口归属只在执行时确定，不在报告读取阶段做 URL、路径或模板匹配
+- `ok` 保持所有工具共用；接口成败改用 `http_result`，断言结果用 `assertion_result`
+- 生产环境闸门的文档口径更正为拒绝所有请求，旧文档写的是只拒绝写方法
+- 文档索引移除指向已删除的 `design/Testing-Agent-Roadmap.md` 的链接
+
+---
+
 ## [2.1.0] - 2026-11-18 · 接口标签（`Implemented`）
 
 把 `endpoint.tags` 从一个「库里躺着、没人用」的字段变成可用维度。设计上做了三个决定。
@@ -26,7 +55,7 @@
 
 ### Added
 
-- [UI-Design-Guidelines.md §7.7](./design/UI-Design-Guidelines.md)：标签的展示、编辑、筛选三套规则
+- [UI-Design-Guidelines.md](./design/UI-Design-Guidelines.md)：标签的展示、编辑、筛选三套规则
 - [DatabaseDesign.md §4.1](./design/DatabaseDesign.md)：`tags` 的存取与匹配口径
 
 ### Changed
@@ -199,6 +228,9 @@
 
 ## [Unreleased]
 
+> 以下为 2026 年早期提案，已被 v1.0 / v2.0 的实现取代，保留供追溯；
+> 当前待办不再维护在本节。
+
 ### Added
 
 - **剩余重构清单**（`design/Refactor-Remaining.md`，该文件后续已删除）：阶段 0/1 完成后，阶段 2–6 的未改动项（分层契约、工作流结构化、核心层拆分、前端整理、枚举与安全收尾），含文件证据与验收标准
@@ -355,18 +387,18 @@
 ```
 doc/
 ├── CHANGELOG.md          ← 本文件（设计变更日志）
-├── adr/                  ← 架构决策记录（ADR）
-│   ├── ADR_001_*.md
-│   └── ...
 └── design/               ← 详细设计文档
-    ├── SystemFlowchart.md
+    ├── Architecture.md
     ├── DatabaseDesign.md
-    └── ER.md
+    ├── ER.md
+    ├── Mode-System-Design.md
+    ├── SystemFlowchart.md
+    └── UI-Design-Guidelines.md
 
-CHANGELOG.md（根目录）    ← 代码发布变更日志
+../CHANGELOG.md（项目根目录） ← 代码发布变更日志
 ```
 
-新增 ADR 或重大设计变更时，请同步更新本文件 `Unreleased` 区，采纳后归入版本号条目。
+新增重大设计变更时，请在本文件追加版本条目，并同步更新修订记录。
 
 ---
 
@@ -374,4 +406,7 @@ CHANGELOG.md（根目录）    ← 代码发布变更日志
 
 | 版本 | 日期 | 说明 |
 |------|------|------|
+| 2.2 | 2026-12-09 | 测试报告接口快照与断言；v6 迁移；报告统计与 UI 设计准则同步 |
+| 2.1 | 2026-11-18 | 接口标签成为可用维度；标签筛选与聚合口径 |
+| 2.0 | 2026-11-04 | 文档体系重整，按当前代码对齐架构、数据库、ER、流程图与页面准则 |
 | 0.1 | 2026-07-08 | 初稿：建立设计变更日志，回溯至初始架构，记录 ADR-001 |

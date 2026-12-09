@@ -1,8 +1,8 @@
 # 架构设计
 
-> 版本：v2.0
+> 版本：v2.1
 > 定位：以当前 `feature/web_ui` 分支的代码实现为准，说明系统由哪些部分组成、边界如何划分、
-> 关键机制为什么这样设计。不含未来规划，规划见[测试能力路线](Testing-Agent-Roadmap.md)。
+> 关键机制为什么这样设计。不含未来规划。
 >
 > 关联文档：[数据库设计](DatabaseDesign.md) · [ER 图](ER.md) · [系统流程图](SystemFlowchart.md) ·
 > [模式设计](Mode-System-Design.md) · [页面设计准则](UI-Design-Guidelines.md) · [变更日志](../CHANGELOG.md)
@@ -97,7 +97,7 @@ flowchart TB
 | 记录层 | `data/recording/*` | 执行记录落库实现（`AgentRunRecorder`），实现 `agent/recording.py` 的协议 |
 | 模型层 | `data/models/*` | SQLAlchemy ORM，共 12 张表 |
 | Schema 层 | `data/schemas/*` | Pydantic 请求/响应模型 |
-| 迁移层 | `data/migration/*` | `init_database_from_orm()` 与 v2 / v3 / v4 三个幂等迁移 |
+| 迁移层 | `data/migration/*` | `init_database_from_orm()` 与 v2 至 v6 的幂等迁移 |
 | 常量与枚举 | `data/constant/*`、`data/enum/*` | 按主题拆分的常量（`agent` / `memory` / `skills` / `workspace`）与枚举 |
 | Agent 运行时 | `agent/*` | `modes`（模式策略）/ `context`（prompt 组装）/ `events`（SSE）/ `runner`（循环）/ `tools`（17 个工具）/ `prompt`（人设与模式指令） |
 | 空间子系统 | `workspace/*` | 目录创建、路径沙箱、目录树、归档 |
@@ -115,7 +115,7 @@ flowchart TB
 
 1. `init_config()` —— 读取 `backend/config/config.yaml`，缺文件直接失败（不做静默降级）。
 2. `init_database_from_config()` —— 建立 SQLite 连接池，开启 WAL 与外键。
-3. `init_database_from_orm()` —— `create_all` → `migrate_v2` → `migrate_v3` → `migrate_v4` → 建分析视图。
+3. `init_database_from_orm()` —— `create_all` → `migrate_v2` 至 `migrate_v6` → 建分析视图。
 4. 关闭时 `db_manager.close()`。
 
 `FastAPI(default_response_class=SafeJSONResponse)`：`SafeIntEncoder` 把超过 JS 安全整数
@@ -207,7 +207,7 @@ yield ErrorEvent(f"超过最大工具调用轮次（{policy.max_steps}），已�
 | 模块 | 工具 | 关键约束 |
 |---|---|---|
 | `fs_tools.py` | `read_file` · `write_file` · `list_directory` · `delete_file` | 路径 `resolve()` 后必须 `is_relative_to(space_root)`；`AGENTS.md` 与 `memory/MEMORY.md` 禁止删除；读 200 KB / 写 1 MB 上限 |
-| `http_tools.py` | `list_environments` · `send_request` | 环境 `is_production=1` 时拒绝写方法；URL 必须属于该环境域名；超时是工具形参（默认 30 s）。接口测试必须传 `endpoint_id`，执行时读取接口并快照名称/路径/方法/tags；`path_params` 替换路径占位符；`assertions` 在响应后评估；`case_name` 区分同一接口的不同场景 |
+| `http_tools.py` | `list_environments` · `send_request` | 环境 `is_production=1` 时拒绝所有请求；URL 必须属于该环境域名；超时是工具形参（默认 30 s）。接口测试必须传 `endpoint_id`，执行时读取接口并快照名称/路径/方法/tags；`path_params` 替换路径占位符；`assertions` 在响应后评估；`case_name` 区分同一接口的不同场景 |
 | `db_tools.py` | `get_space_endpoints` · `get_endpoint_detail_by_id` | 一律带 `space_id` 过滤，跨空间不可见 |
 | `memory_tools.py` | `recall` · `remember` · `forget` | 写入后同步 `memory/MEMORY.md` 镜像 |
 | `knowledge_tools.py` | `knowledge_search` | 向量不可用时自动降级词法检索 |
@@ -526,7 +526,7 @@ flowchart LR
   root --> spaces["/spaces"] --> detail["/spaces/:id（7 tabs）"]
   root --> chat["/chat"]
   root --> skills["/skills"]
-  root --> reports["/reports"] --> reportView["/reports/:id"]
+  root --> reports["/reports"] --> reportView["/reports/:runId"]
   root --> runDetail["/runs/:id"]
   legacy["/workflows/chat · /workflows/run"] -.重定向.-> chat
   oldTabs["/spaces/:id/endpoints · /environments · /runs"] -.重定向.-> detail
@@ -583,7 +583,7 @@ flowchart LR
 | 大整数精度 | 后端 `SafeJSONResponse` 把雪花 ID 序列化为字符串；前端 ID 类型为 `string | number`，禁止 `Number()` |
 | 模式即权限 | 工具白名单在装配处与执行处各裁一次，不是 prompt 提示 |
 | 文件沙箱 | `resolve()` 后强制 `is_relative_to(space_root)`，拦 `..` 与绝对路径 |
-| 生产环境闸门 | `is_production=1` 时 `send_request` 拒绝写方法，URL 必须属于该环境 |
+| 生产环境闸门 | `is_production=1` 时 `send_request` 拒绝所有请求，URL 必须属于该环境 |
 | 降级优先 | Chroma / embedding 默认关闭；记忆召回无命中、知识库无向量、技能读取失败都不阻断对话 |
 | 上下文兜底 | 空间查不到给占位名、历史读失败当单轮、`AGENTS.md` 缺失跳过。单块缺失不影响整轮 |
 | 数据一致性 | SQLite 为权威源；Chroma 只是可重建的索引层；`MEMORY.md` 只是可重建的镜像 |
@@ -618,7 +618,6 @@ flowchart LR
 | [SystemFlowchart.md](SystemFlowchart.md) | 一轮对话的完整时序与阶段详解 |
 | [Mode-System-Design.md](Mode-System-Design.md) | 模式分层的设计理由与实现对照 |
 | [UI-Design-Guidelines.md](UI-Design-Guidelines.md) | 前端视觉令牌、组件准则、页面骨架 |
-| [Testing-Agent-Roadmap.md](Testing-Agent-Roadmap.md) | 能力分层、当前缺口与后续阶段 |
 | [../../CHANGELOG.md](../../CHANGELOG.md) | 代码与依赖变更 |
 | [../CHANGELOG.md](../CHANGELOG.md) | 架构与产品设计变更 |
 
@@ -632,6 +631,7 @@ flowchart LR
 
 | 版本 | 日期 | 说明 |
 |---|---|---|
+| 2.1 | 2026-12-09 | 同步 v6 报告字段与接口快照流程；补充测试报告与接口身份口径；迁移序列更新到 v2 至 v6；生产环境闸门更正为拒绝所有请求；移除已删除的测试能力路线文档链接 |
 | 2.0 | 2026-11-04 | 按当前代码重写：五段式流水线（新增执行记录阶段）；模式步数上限 12/8 → 100/80；工具与路由清单对齐代码；删除已不存在的 `test_run` / `report` 相关描述；新增执行记录、成本账本、截断三档、已知限制六条；表数量 15 → 12；PlantUML 副本移除 |
 | 1.0 | 2026-10-20 | 运行时替换：LangGraph 与旧 Prompt 体系删除，改为手写 ReAct + 模式白名单 + SSE 六事件；新增 workspace / skill / memory 三个子系统 |
 | 0.5 | 2026-08-28 | LLM 层改为 LiteLLM Router + 原生消息对象 |

@@ -97,8 +97,8 @@ SQLite 没有原生时间类型，SQLAlchemy 的 `DateTime` 落到 SQLite 也只
 
 索引：`idx_env_space`（`space_id`）。
 
-`is_production` 是安全闸门的唯一依据：为 1 时 `send_request` 拒绝任何写方法（POST / PUT / PATCH /
-DELETE），并把拒绝原因作为工具结果回灌模型，而不是抛异常。它是**数据层的权威标记**，不依赖 prompt 约束。
+`is_production` 是安全闸门的唯一依据：为 1 时 `send_request` 拒绝所有请求，不论 HTTP 方法，
+并把拒绝原因作为工具结果回灌模型，而不是抛异常。它是**数据层的权威标记**，不依赖 prompt 约束。
 
 ---
 
@@ -639,7 +639,7 @@ WHERE tags LIKE '%"用户"%' ESCAPE '\'
 rm backend/db/TestAgents.db          # macOS / Linux
 del backend\db\TestAgents.db         # Windows
 
-# 重新启动即自动建 12 张表并跑完 v2 / v3 / v4 迁移
+# 重新启动即自动建 12 张表并跑完 v2 至 v6 迁移
 cd backend && uv run python app.py
 ```
 
