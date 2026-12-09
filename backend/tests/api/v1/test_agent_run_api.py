@@ -105,6 +105,15 @@ def seed(factory):
         with_http: bool = True,
         response_body: str = '{"code": 0}',
         status_code: int | None = None,
+        endpoint_id: int | None = None,
+        endpoint_name: str = "",
+        endpoint_path: str = "",
+        endpoint_method: str = "",
+        request_label: str = "",
+        response_time_ms: int | None = None,
+        blocked: int = 0,
+        assertion_total: int = 0,
+        assertion_passed: int = 0,
     ) -> int:
         """插入一条工具调用留痕并返回其 id。"""
         from src.data.models.agent_tool_call import AgentToolCall
@@ -122,6 +131,15 @@ def seed(factory):
                 "response_headers": '{"server": "nginx"}',
                 "response_body": response_body,
                 "response_size_bytes": len(response_body.encode()),
+                "response_time_ms": response_time_ms,
+                "blocked": blocked,
+                "endpoint_id": endpoint_id,
+                "endpoint_name": endpoint_name,
+                "endpoint_path": endpoint_path,
+                "endpoint_method": endpoint_method,
+                "request_label": request_label,
+                "assertion_total": assertion_total,
+                "assertion_passed": assertion_passed,
             }
         with factory() as session:
             row = AgentToolCall(
@@ -424,6 +442,45 @@ class TestReportApi:
         # 正文必须留给懒加载接口，列表里不出现
         assert "response_body" not in body["requests"][0]
         assert "request_body" not in body["requests"][0]
+
+    def test_detail_exposes_endpoint_snapshot_and_assertions(self, client, seed):
+        """接口名称来自执行时快照；断言通过率与 HTTP 成功率分开统计。"""
+        seed.run(run_id=1550, title="验证下单链路")
+        seed.tool_call(
+            1550,
+            seq=1,
+            status_code=200,
+            endpoint_id=900,
+            endpoint_name="创建订单",
+            endpoint_path="/orders",
+            endpoint_method="POST",
+            request_label="下单成功场景",
+            response_time_ms=50,
+            assertion_total=2,
+            assertion_passed=1,
+        )
+
+        body = client.get("/api/v1/reports/1550").json()
+
+        request = body["requests"][0]
+        assert request["endpoint_id"] == 900
+        assert request["endpoint_name"] == "创建订单"
+        assert request["endpoint_path"] == "/orders"
+        assert request["endpoint_method"] == "POST"
+        assert request["request_label"] == "下单成功场景"
+        assert request["http_result"] == "passed"
+        assert request["assertion_result"] == "failed"
+        assert request["assertion_failed"] == 1
+        assert request["response_time_ms"] == 50
+
+        stat = body["stat"]
+        assert stat["endpoint_count"] == 1
+        assert stat["linked_request_count"] == 1
+        assert stat["assertion_total"] == 2
+        assert stat["assertion_passed"] == 1
+        assert stat["assertion_pass_rate"] == 50.0
+        assert stat["conclusion"] == "failed"
+        assert body["run"]["space_name"] == "执行记录空间"
 
     def test_detail_404_when_run_missing(self, client):
         assert client.get("/api/v1/reports/999999").status_code == 404

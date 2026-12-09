@@ -327,11 +327,22 @@ curl -N -X POST http://localhost:8000/api/v1/chat/stream \
 | `GET /api/v1/reports/{run_id}` | 执行摘要 + 请求清单（不含正文） |
 | `GET /api/v1/reports/{run_id}/requests/{request_id}` | 单条请求的完整请求/响应正文（前端展开时懒加载） |
 
-成功率按 **HTTP 2xx** 计算，不看工具层的 `ok`：`send_request` 对 4xx/5xx 不抛异常，
-`ok=1` + 状态码 500 是真实存在的组合。失败拆成两类：`error_count`（拿到响应但非 2xx）
-与 `exception_count`（完全没有状态码——网络异常、参数不合法、被生产环境闸门拦截）。
+成功率按 **HTTP 2xx** 计算，不看工具层的 `ok`：`ok` 是所有工具共用的「工具是否正常
+返回」标志，`send_request` 对 4xx/5xx 不抛异常，`ok=1` + 状态码 500 是真实存在的组合。
+失败拆成两类：`error_count`（拿到响应但非 2xx）与 `exception_count`（完全没有状态码——
+网络异常、参数不合法、被生产环境闸门拦截）。生产环境拦截单独计入 `blocked_count`。
 
-旧的 `report` 表与文件下载接口已删除，迁移 `v4` 会在老库上 DROP 该表。
+接口名称等字段不使用 URL 反查或路径匹配。调用 `send_request` 时必须传入
+`endpoint_id`（来自 `get_space_endpoints` 的 `id`），执行时会把接口名称、模板路径、
+方法、operationId、标签与版本快照到 `agent_tool_call`，报告只读快照。接口后续改名或
+删除不会影响历史报告；未传 `endpoint_id` 的请求显示为「未关联接口」。
+
+需要业务校验时给 `send_request` 传 `assertions`，结果会落库为 `assertion_total` /
+`assertion_passed` / `assertions_json`；报告中的 HTTP 成功率与断言通过率分开统计。
+同一接口的多个场景用 `case_name` 区分。
+
+旧的 `report` 表与文件下载接口已删除，迁移 `v4` 会在老库上 DROP 该表；迁移 `v6`
+为 `agent_tool_call` 补齐接口快照、HTTP 结果与断言字段。
 
 ---
 

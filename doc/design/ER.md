@@ -1,6 +1,6 @@
 # 实体关系图
 
-> 版本：v2.0（对应当前 ORM，12 张表）
+> 版本：v2.1（对应当前 ORM，12 张表）
 > 定位：从关系视角描述表与表之间的连接方式，包括**数据库层强制的外键**与**只存在于代码中的逻辑引用**。
 > 字段级定义见[数据库设计](DatabaseDesign.md)。
 >
@@ -32,6 +32,7 @@ erDiagram
   knowledge_document ||--o{ knowledge_chunk : "CASCADE"
 
   agent_run }o..o| conversation : "逻辑引用"
+  endpoint |o..o{ agent_tool_call : "逻辑引用（执行时快照）"
   llm_log }o..o| agent_run : "逻辑引用"
   llm_log }o..o| space : "逻辑引用"
   skill }o..o| space : "逻辑引用"
@@ -59,11 +60,12 @@ erDiagram
 
 ## 二、逻辑引用：为什么不建外键
 
-四组关系在图上画成虚线，它们在模型里只是普通 `Integer` 列。这不是遗漏，是取舍。
+五组关系在图上画成虚线，它们在模型里只是普通 `Integer` 列。这不是遗漏，是取舍。
 
 | 引用 | 列 | 不建外键的理由 |
 |---|---|---|
 | `agent_run.conversation_id` | 可空 | 会话创建失败时执行记录仍要写入。留痕的价值高于引用完整性 |
+| `agent_tool_call.endpoint_id` | 可空 | 接口身份必须在执行时通过显式 ID 快照，接口后续改名/删除不得改写历史报告；建外键会阻塞接口删除，也无法表达「快照」语义 |
 | `llm_log.space_id` / `conversation_id` / `run_id` | 可空 | 成本账本必须在业务数据删除后依然可对账。CASCADE 会连历史成本一起抹掉，SET NULL 会变成无法归因的孤儿行 |
 | `skill.space_id` | 可空 | 文件系统才是技能的真源。目录被手工删掉后，有外键会阻塞写入；无外键时脏行可由下次同步清掉 |
 
@@ -160,6 +162,7 @@ flowchart TB
 
 | 日期 | 说明 |
 |---|---|
+| 2026-12-09 | v2.1：补 `agent_tool_call.endpoint_id → endpoint` 逻辑引用；报告接口身份改为执行时快照，不建外键 |
 | 2026-11-04 | v2.0：按当前 ORM 重绘。移除 `test_run` / `test_case` / `test_result` / `test_summary` / `report`；新增 `agent_run` / `agent_tool_call`；补 `llm_log.run_id` 逻辑引用与四域拓扑；删除 PlantUML 副本（Mermaid 为唯一图源） |
 | 2026-10-21 | v0.2：新增记忆/知识库/技能四表，补 `llm_log` |
 | 2026-08-27 | v0.1：`project` → `space` 术语同步 |

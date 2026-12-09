@@ -47,11 +47,57 @@ function statusMeta(code: number | null): { label: string; tone: string } {
   return { label: String(code), tone: "err" };
 }
 
-/** 结果徽章同样按 HTTP 状态判，`ok=1` 只代表「请求发出去了」。 */
-function resultBadge(code: number | null): { label: string; tone: string } {
-  if (code === null || code === undefined) return { label: "无响应", tone: "warn" };
-  if (code >= 200 && code < 300) return { label: "成功", tone: "ok" };
+/** 结果徽章按接口层结果判，工具层 `ok` 不参与报告口径。 */
+function resultBadge(call: AgentToolCall): { label: string; tone: string } {
+  if (call.http_result === "blocked") return { label: "已拦截", tone: "warn" };
+  if (call.http_result === "no_response") return { label: "无响应", tone: "warn" };
+  if (call.http_result === "passed") return { label: "通过", tone: "ok" };
   return { label: "失败", tone: "err" };
+}
+
+interface AssertionDetail {
+  rule?: string;
+  passed?: boolean;
+  expected?: unknown;
+  actual?: unknown;
+  error?: string;
+}
+
+function renderAssertions(raw: string): string {
+  if (!raw || raw === "[]") return "";
+  let details: AssertionDetail[];
+  try {
+    const parsed = JSON.parse(raw);
+    details = Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return "";
+  }
+  if (details.length === 0) return "";
+
+  const rows = details
+    .map((item) => {
+      const expected =
+        item.expected === null || item.expected === undefined
+          ? "—"
+          : typeof item.expected === "string"
+            ? item.expected
+            : JSON.stringify(item.expected);
+      const actual =
+        item.actual === null || item.actual === undefined
+          ? "—"
+          : typeof item.actual === "string"
+            ? item.actual
+            : JSON.stringify(item.actual);
+      return `<tr>
+        <td class="mono">${escapeHtml(item.rule ?? "—")}${item.error ? ` <span class="code err">(${escapeHtml(item.error)})</span>` : ""}</td>
+        <td class="mono">${escapeHtml(expected ?? "—")}</td>
+        <td class="mono">${escapeHtml(actual ?? "—")}</td>
+        <td><span class="badge ${item.passed ? "ok" : "err"}">${item.passed ? "通过" : "失败"}</span></td>
+      </tr>`;
+    })
+    .join("");
+
+  return `<div class="assert-block"><h3>断言</h3><table class="assert"><thead><tr><th>规则</th><th>期望</th><th>实际</th><th>结果</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 
 /** `agent_run.status` 只有四种取值，直接映射成中文，避免文件里中英混排。 */
@@ -60,6 +106,13 @@ const RUN_STATUS_LABELS: Record<string, string> = {
   failed: "已失败",
   running: "运行中",
   cancelled: "已中断",
+};
+
+const CONCLUSION_LABELS: Record<string, string> = {
+  passed: "通过",
+  failed: "失败",
+  blocked: "已拦截",
+  running: "运行中",
 };
 
 function field(label: string, raw: string | null | undefined, pretty = true): string {
@@ -73,13 +126,17 @@ function field(label: string, raw: string | null | undefined, pretty = true): st
 function renderEntry(entry: ReportRequestEntry): string {
   const { call, detail } = entry;
   const status = statusMeta(call.http_status_code);
-  const result = resultBadge(call.http_status_code);
+  const result = resultBadge(call);
   const method = call.http_method ?? "—";
+  const endpointLabel = call.endpoint_name || "未关联接口";
+  const endpointPath = call.endpoint_path || call.http_url || "—";
+  const duration = call.response_time_ms ?? call.duration_ms;
   const hasUrl = Boolean(call.http_url);
   const url = call.http_url ?? "未发出请求";
 
   const requestFields = detail
     ? [
+        field("用例", call.request_label, false),
         field("工具入参", detail.args_json),
         field("请求头", detail.request_headers),
         field("查询参数", detail.request_params),
@@ -93,6 +150,9 @@ function renderEntry(entry: ReportRequestEntry): string {
 
   const responseFields = detail
     ? [
+        detail.response_content_type
+          ? field("Content-Type", detail.response_content_type, false)
+          : "",
         field("响应头", detail.response_headers),
         field("响应体", detail.response_body),
         missingResponseReason ? field("异常原因", missingResponseReason) : "",
@@ -116,13 +176,15 @@ function renderEntry(entry: ReportRequestEntry): string {
     <summary>
       <span class="seq">#${call.seq}</span>
       <span class="method">${escapeHtml(method)}</span>
-      <span class="url">${escapeHtml(url)}</span>
+      <span class="endpoint" title="${escapeHtml(endpointLabel)}">${escapeHtml(endpointLabel)}</span>
+      <span class="url" title="${escapeHtml(endpointPath)}">${escapeHtml(endpointPath)}</span>
       <span class="code ${status.tone}">${escapeHtml(status.label)}</span>
-      <span class="dur">${escapeHtml(formatDurationMs(call.duration_ms))}</span>
+      <span class="dur">${escapeHtml(formatDurationMs(duration))}</span>
     </summary>
     <div class="entry">
       ${missingNote}
       ${truncatedNote}
+      ${call.endpoint_id ? `<p class="note">接口：${escapeHtml(endpointLabel)} · ${escapeHtml(call.endpoint_method || method)} ${escapeHtml(call.endpoint_path || "—")}${call.endpoint_version > 0 ? ` · v${call.endpoint_version}` : ""}${call.endpoint_deprecated === 1 ? " · 已废弃" : ""}</p>` : ""}
       <div class="cols">
         <div>
           <h3>请求</h3>
@@ -143,6 +205,7 @@ function renderEntry(entry: ReportRequestEntry): string {
           ${responseFields || '<p class="empty">响应体为空</p>'}
         </div>
       </div>
+      ${renderAssertions(call.assertions_json)}
     </div>
   </details>`;
 }
@@ -186,6 +249,7 @@ const STYLE = `
   .req[open] > summary { border-bottom: 1px solid #e6e6e6; }
   .seq { flex: none; width: 44px; color: #5d5d5d; font-variant-numeric: tabular-nums; }
   .method { flex: none; width: 60px; font-weight: 600; }
+  .endpoint { flex: none; width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
   .url { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     font-family: ui-monospace, Menlo, Consolas, monospace; color: #5d5d5d; }
   .code { flex: none; font-variant-numeric: tabular-nums; font-weight: 600; }
@@ -208,6 +272,12 @@ const STYLE = `
   .badge.err { background: #fbeeee; color: #c9302f; }
   .badge.warn { background: #fdf6ea; color: #9a6700; }
   .empty { margin: 0; font-size: 11px; color: #8a8a8a; }
+  .assert-block { margin-top: 14px; }
+  table.assert { width: 100%; border-collapse: collapse; border: 1px solid #e6e6e6; border-radius: 6px; overflow: hidden; }
+  table.assert th, table.assert td { padding: 6px 8px; text-align: left; font-size: 11px; border-bottom: 1px solid #f2f2f2; vertical-align: top; }
+  table.assert tr:last-child td { border-bottom: 0; }
+  table.assert th { background: #fafafa; font-weight: 500; color: #5d5d5d; }
+  table.assert td.mono { font-family: ui-monospace, Menlo, Consolas, monospace; word-break: break-all; max-width: 320px; }
   footer { margin-top: 28px; padding-top: 12px; border-top: 1px solid #e6e6e6; font-size: 11px; color: #8a8a8a; }
   @media (max-width: 760px) { .cols { grid-template-columns: 1fr; } }
   @media print {
@@ -235,8 +305,11 @@ export function buildReportHtml({ runId, detail, entries, exportedAt }: ReportEx
   const model = [run.llm_provider, run.llm_model].filter(Boolean).join(" / ");
 
   const metaRows: Array<[string, string]> = [
+    ["结论", CONCLUSION_LABELS[stat.conclusion] ?? stat.conclusion ?? "—"],
     ["状态", (RUN_STATUS_LABELS[run.status] ?? run.status) || "—"],
     ["模式", run.mode || "—"],
+    ["空间", run.space_name || "未关联空间"],
+    ["环境", run.environment_name || "未指定环境"],
     // 模型由调用方配置，未配置时给整行会让报告显得像缺数据
     ...(model ? ([["模型", model]] as Array<[string, string]>) : []),
     ["开始", formatDateTime(run.started_at)],
@@ -249,10 +322,15 @@ export function buildReportHtml({ runId, detail, entries, exportedAt }: ReportEx
   const statRows: Array<[string, string]> = [
     ["请求数", String(stat.request_count)],
     ["2xx 成功", String(stat.success_count)],
-    ["失败（非 2xx）", String(stat.error_count)],
-    ["异常（无响应）", String(stat.exception_count)],
+    ["失败（非 2xx）", String(stat.failed_request_count)],
+    ["异常（无响应）", String(stat.no_response_count)],
+    ["被拦截", String(stat.blocked_count)],
     ["成功率", `${stat.success_rate.toFixed(1)}%`],
     ["平均耗时", formatDurationMs(stat.avg_duration_ms)],
+    ["P95 耗时", formatDurationMs(stat.p95_duration_ms)],
+    ["覆盖接口", String(stat.endpoint_count)],
+    ["已关联 / 未关联", `${stat.linked_request_count} / ${stat.unlinked_request_count}`],
+    ["断言通过率", stat.assertion_total > 0 ? `${stat.assertion_pass_rate.toFixed(1)}%` : "未设置"],
   ];
 
   return `<!doctype html>
@@ -278,7 +356,7 @@ export function buildReportHtml({ runId, detail, entries, exportedAt }: ReportEx
     <table class="stats">
       ${statRows.map(([k, v]) => `<tr><th>${k}</th><td>${escapeHtml(v)}</td></tr>`).join("\n      ")}
     </table>
-    <p class="note">成功率按 HTTP 2xx 计算；「异常」指未拿到响应（网络错误 / 参数不合法 / 被拦截）。</p>
+    <p class="note">成功率按 HTTP 2xx 计算；「异常」指未拿到响应（网络错误 / 参数不合法）。被生产环境拦截单独计数，断言通过率单独计算。</p>
   </section>
 
   <section>

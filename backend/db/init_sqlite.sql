@@ -174,6 +174,23 @@ CREATE TABLE IF NOT EXISTS agent_tool_call
     response_body           TEXT             DEFAULT NULL,              -- 响应体，超 2MB 时截断
     response_body_truncated INTEGER NOT NULL DEFAULT 0,                 -- 1=响应体超 2MB 已截断，0=完整
     response_size_bytes     INTEGER NOT NULL DEFAULT 0,                 -- 响应体原始大小，字节
+    response_time_ms        INTEGER          DEFAULT NULL,              -- HTTP 层耗时，毫秒
+    response_content_type   TEXT    NOT NULL DEFAULT '',                -- 响应 Content-Type
+    blocked                 INTEGER NOT NULL DEFAULT 0,                 -- 1=生产环境闸门拦截
+    -- ── 接口身份快照（仅 send_request 填）──
+    endpoint_id             INTEGER          DEFAULT NULL,              -- 接口 ID，不建外键，接口删除后快照保留
+    endpoint_name           TEXT    NOT NULL DEFAULT '',                 -- 执行当时的接口名称
+    endpoint_path           TEXT    NOT NULL DEFAULT '',                 -- 接口模板路径
+    endpoint_method         TEXT    NOT NULL DEFAULT '',                 -- 接口定义里的 HTTP 方法
+    endpoint_operation_id   TEXT    NOT NULL DEFAULT '',                 -- OpenAPI operationId
+    endpoint_tags           TEXT    NOT NULL DEFAULT '[]',               -- 接口标签 JSON 数组
+    endpoint_version        INTEGER NOT NULL DEFAULT 0,                 -- 执行当时的接口版本
+    endpoint_deprecated     INTEGER NOT NULL DEFAULT 0,                 -- 1=执行时接口已废弃
+    -- ── 用例与断言（仅 send_request 填）──
+    request_label           TEXT    NOT NULL DEFAULT '',                 -- 用例/步骤名称
+    assertion_total         INTEGER NOT NULL DEFAULT 0,                 -- 断言总数
+    assertion_passed        INTEGER NOT NULL DEFAULT 0,                 -- 断言通过数
+    assertions_json         TEXT    NOT NULL DEFAULT '[]',              -- 断言逐条明细 JSON 数组
     created_at              TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%f', 'now', 'localtime')), -- 调用发生时间
     FOREIGN KEY (run_id) REFERENCES agent_run (id) ON DELETE CASCADE
 );
@@ -182,6 +199,8 @@ CREATE INDEX IF NOT EXISTS idx_atc_run          ON agent_tool_call (run_id, seq)
 CREATE INDEX IF NOT EXISTS idx_atc_tool_created ON agent_tool_call (tool_name, created_at);
 CREATE INDEX IF NOT EXISTS idx_atc_tool_run     ON agent_tool_call (tool_name, run_id);
 CREATE INDEX IF NOT EXISTS idx_atc_http_url     ON agent_tool_call (http_url);
+CREATE INDEX IF NOT EXISTS idx_atc_endpoint     ON agent_tool_call (endpoint_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_atc_endpoint_run ON agent_tool_call (endpoint_id, run_id);
 
 
 -- 测试报告不再建表：报告 = 按 run_id 聚合 agent_tool_call 中 tool_name='send_request' 的行

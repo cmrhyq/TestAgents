@@ -43,6 +43,7 @@ def make_db_tools(space_id: int | str, session_scope: SessionScope | None = None
         """获取当前空间下启用的 API 接口清单。
 
         返回 JSON 数组，每项含 id、name、path、method、summary、tags、response_summary。
+        调用 ``send_request`` 时把 ``id`` 作为 ``endpoint_id`` 传入，报告才能关联接口名称。
         response_summary 是成功响应的顶层字段摘要，用于判断接口间的数据依赖。
         传 ``tag`` 时只返回该标签下的接口，可用它缩小范围、避免一次读入整个空间。
 

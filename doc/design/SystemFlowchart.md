@@ -63,7 +63,7 @@ sequenceDiagram
         A-->>C: event: tool_call
         A->>A: _execute（查 tool_map，异常转 ok=false）
         A->>REC: tool_call(step, seq, name, args, outcome, duration)
-        REC->>DB: INSERT agent_tool_call
+        REC->>DB: INSERT agent_tool_call（含 endpoint_* 快照 / assertion_*）
         A-->>C: event: tool_result
       end
     else 无 tool_calls
@@ -157,7 +157,9 @@ data: {"seq":7,"type":"tool_result","ts":null,"id":"call_1","name":"send_request
 | 现象 | 根因 | 用户看到什么 | 记录里留下什么 |
 |---|---|---|---|
 | 模型调用失败 | 凭证无效、网络不可达、模型名错误 | 一条 `error` 帧，已输出的文本保留 | `agent_run.status=failed` + `error_message` |
-| 工具执行失败 | 参数不合法、路径越界、生产环境拦截 | `tool_result` 但 `ok=false`，流继续 | `agent_tool_call.ok=0` + `error_type` |
+| 工具执行异常 | 参数不合法、路径越界、工具抛异常 | `tool_result` 但 `ok=false`，流继续 | `agent_tool_call.ok=0` + `error_type` |
+| HTTP 业务失败 | 4xx/5xx、网络错误、生产环境拦截 | `tool_result`（`ok` 仍可能为 true，`send_request` 用 JSON 返回错误） | `http_status_code` / `blocked` / 派生 `http_result`；`ok` 保持工具执行语义 |
+| 接口身份缺失 | 未传 `endpoint_id` | 报告显示「未关联接口」 | `endpoint_id` 为空，不做 URL 反查 |
 | 工具名不存在 | 模型编造工具 | `tool_result` 含可用工具清单 | 同上，`error_type=not_found` |
 | 超过最大轮次 | 模型陷入循环 | `error` 帧，提示轮次上限 | `status=failed` |
 | 客户端断流 | 用户关页或切走 | 无（连接已断） | `status=cancelled` |

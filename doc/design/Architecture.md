@@ -207,7 +207,7 @@ yield ErrorEvent(f"超过最大工具调用轮次（{policy.max_steps}），已�
 | 模块 | 工具 | 关键约束 |
 |---|---|---|
 | `fs_tools.py` | `read_file` · `write_file` · `list_directory` · `delete_file` | 路径 `resolve()` 后必须 `is_relative_to(space_root)`；`AGENTS.md` 与 `memory/MEMORY.md` 禁止删除；读 200 KB / 写 1 MB 上限 |
-| `http_tools.py` | `list_environments` · `send_request` | 环境 `is_production=1` 时拒绝写方法；URL 必须属于该环境域名；超时是工具形参（默认 30 s） |
+| `http_tools.py` | `list_environments` · `send_request` | 环境 `is_production=1` 时拒绝写方法；URL 必须属于该环境域名；超时是工具形参（默认 30 s）。接口测试必须传 `endpoint_id`，执行时读取接口并快照名称/路径/方法/tags；`path_params` 替换路径占位符；`assertions` 在响应后评估；`case_name` 区分同一接口的不同场景 |
 | `db_tools.py` | `get_space_endpoints` · `get_endpoint_detail_by_id` | 一律带 `space_id` 过滤，跨空间不可见 |
 | `memory_tools.py` | `recall` · `remember` · `forget` | 写入后同步 `memory/MEMORY.md` 镜像 |
 | `knowledge_tools.py` | `knowledge_search` | 向量不可用时自动降级词法检索 |
@@ -269,6 +269,9 @@ yield ErrorEvent(f"超过最大工具调用轮次（{policy.max_steps}），已�
 - `start()` 写 `agent_run`（`running`），返回 `run_id`；失败返回 `None`，整轮降级为不记录。
 - `tool_call()` 写 `agent_tool_call`，并从 `send_request` 的参数与结果里抽出 HTTP 明细
   （方法、URL、状态码、请求/响应头与体），敏感头（`authorization`、`cookie`、`x-token` 等）脱敏后落库。
+  同时写入执行时接口快照（`endpoint_*`）、用例名（`request_label`）、HTTP 层耗时与断言汇总；
+  接口快照直接取 `send_request` 返回体，**不在落库/展示阶段按 URL 反查接口**。
+  `ok` 仍是所有工具共用的执行标志，报告层用派生字段 `http_result` / `assertion_result` 判定接口结果。
 - `finish()` 从 `llm_log` 按 `run_id` 聚合 token 与成本，算出成功率与平均耗时，写入终态。
 
 `NullRecorder` 用于单元测试与数据库不可用的场景，保证 runner 在没有 DB 时也能跑通。
@@ -451,6 +454,30 @@ CAS 保证用户重命名（`title_source=manual`）永远不被自动标题覆�
 删除执行记录不会删账单。`agent_run` 收尾时按 `run_id` 从 `llm_log` 聚合出
 `llm_call_count` / `total_tokens` / `cost_usd` 冗余落库，列表页因此不必聚合明细。
 
+### 8.2 测试报告与接口身份
+
+测试报告不是独立表，而是**一次 run 里全部 `send_request` 调用的实时聚合**。
+报告的接口归属在 `send_request` 执行时确定：
+
+1. 模型先从 `get_space_endpoints` 取接口清单；
+2. 调用 `send_request` 时显式传 `endpoint_id`（正式接口测试必传）；
+3. 工具按 ID 读取当前空间启用接口，补全 method/path，并把接口快照随响应返回；
+4. `AgentRunRecorder` 把 `endpoint_name/path/method/operation_id/tags/version` 等写入
+   `agent_tool_call`；
+5. 报告接口只读这些快照字段，**不做 URL / 路径匹配，也不做历史回填**。
+
+这样可以保证接口改名、删除后历史报告仍保留执行当时的归属；未传 `endpoint_id` 的请求
+显示为「未关联接口」，不猜测。报告统计分三层：
+
+| 层级 | 字段 | 口径 |
+|---|---|---|
+| 工具执行 | `ok` | 所有工具共用：工具函数是否正常返回 |
+| 接口响应 | `http_status_code` / 派生 `http_result` | 2xx=passed；非 2xx=failed；无状态码=no_response；生产拦截=blocked |
+| 断言校验 | `assertion_total` / `assertion_passed` / 派生 `assertion_result` | 全部通过=passed；存在失败=failed；未设置=not_set |
+
+报告主成功率仍为 HTTP 2xx 占比；断言通过率单独计算，生产环境拦截计入 `blocked_count`。
+详情页展示接口名称、用例名、HTTP 结果、断言明细与接口分布；导出 HTML 使用同一口径。
+
 ---
 
 ## 九、API 路由清单
@@ -461,7 +488,7 @@ CAS 保证用户重命名（`title_source=manual`）永远不被自动标题覆�
 | `endpoint.py` | `/endpoints` | `POST /` · `POST /batch` · `GET /` · `GET /{id}` · `PUT /{id}` · `DELETE /{id}` |
 | `environment.py` | `/environments` | `POST /` · `GET /` · `GET /{id}` · `PUT /{id}` · `DELETE /{id}` |
 | `agent_run.py` | `/agent/runs` | `GET /` · `GET /{run_id}` · `GET /{run_id}/tool-calls`（`include_body` 控制是否带正文） · `DELETE /cleanup` |
-| `report.py` | `/reports` | `GET /`（按 `run_id` 聚合 `send_request`） · `GET /{run_id}` · `GET /{run_id}/requests/{request_id}` |
+| `report.py` | `/reports` | `GET /`（按 `run_id` 聚合 `send_request`，返回 HTTP 结果分布、接口数、断言通过率与结论） · `GET /{run_id}`（执行上下文 + 统计 + 请求快照） · `GET /{run_id}/requests/{request_id}`（懒加载正文） |
 | `workflow.py` | `/workflows` | `POST /upload/openapi`（仅解析入库，执行统一走 `/chat/stream`） |
 | `chat.py` | `/chat` | `POST /stream`（SSE） |
 | `conversation.py` | `/conversations` | `POST /` · `GET /` · `GET /{id}` · `GET /{id}/messages` · `PUT /{id}` · `DELETE /{id}` |

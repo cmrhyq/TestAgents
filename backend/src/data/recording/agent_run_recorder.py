@@ -207,6 +207,9 @@ class AgentRunRecorder:
             from src.data.models.agent_tool_call import AgentToolCall
 
             http_fields = _extract_http(name, args, outcome)
+            # HTTP 错误返回体里的原因只用于补空，不覆盖 runner 捕获的异常信息
+            derived_error_type = http_fields.pop("_error_type", "")
+            derived_error_message = http_fields.pop("_error_message", "")
             with self._scope() as session:
                 session.add(
                     AgentToolCall(
@@ -218,8 +221,10 @@ class AgentRunRecorder:
                         tool_type=_classify(name),
                         args_json=_clip(_dumps(args), MAX_ARGS_BYTES),
                         ok=1 if outcome.ok else 0,
-                        error_type=_clip(outcome.error_type, 128, chars=True),
-                        error_message=_clip(outcome.error_message, MAX_ERROR_CHARS, chars=True),
+                        error_type=_clip(outcome.error_type or derived_error_type, 128, chars=True),
+                        error_message=_clip(
+                            outcome.error_message or derived_error_message, MAX_ERROR_CHARS, chars=True
+                        ),
                         result_preview=_clip(outcome.text, MAX_PREVIEW_CHARS, chars=True),
                         result_chars=len(outcome.text or ""),
                         duration_ms=int(duration_ms),
@@ -364,8 +369,23 @@ def _extract_http(name: str, args: dict[str, Any], outcome: ToolOutcome) -> dict
     body_text, truncated, size = _cap_body(body_text)
 
     status_code = data.get("status_code")
+    endpoint = data.get("endpoint")
+    endpoint = endpoint if isinstance(endpoint, dict) else {}
+    assertion = data.get("assertions")
+    assertion = assertion if isinstance(assertion, dict) else {}
+    details = assertion.get("details")
+    details = details if isinstance(details, list) else []
+    passed = sum(1 for item in details if isinstance(item, dict) and item.get("passed"))
+
+    response_headers = data.get("headers") or {}
+    # send_request 走 JSON 错误返回时 ok 仍为 1，但报告需要知道「为什么没有响应」。
+    # 这里只补错误列，不改 ok——ok 是所有工具共用的执行标志。
+    error_text = str(data.get("error") or "")
+    derived_error_type = ""
+    if status_code is None and error_text:
+        derived_error_type = "BlockedRequest" if data.get("blocked") is True else "RequestError"
     return {
-        "http_method": _clip(str(args.get("method") or "GET").upper(), 16, chars=True),
+        "http_method": _clip(str(args.get("method") or endpoint.get("method") or "GET").upper(), 16, chars=True),
         "http_url": _clip(str(data.get("url") or ""), MAX_URL_CHARS, chars=True) or None,
         "http_status_code": status_code if isinstance(status_code, int) else None,
         "request_headers": _mask_headers(args.get("headers")),
@@ -373,10 +393,28 @@ def _extract_http(name: str, args: dict[str, Any], outcome: ToolOutcome) -> dict
         # 前端 JSON.parse 与视图按 JSON 取值都会失败
         "request_params": _as_json_text(args.get("params"), MAX_HEADERS_BYTES),
         "request_body": _as_json_text(args.get("body"), MAX_REQUEST_BODY_BYTES),
-        "response_headers": _mask_headers(_dumps(data.get("headers") or {})),
+        "response_headers": _mask_headers(_dumps(response_headers)),
         "response_body": body_text,
         "response_body_truncated": 1 if truncated else 0,
         "response_size_bytes": size,
+        "_error_type": derived_error_type,
+        "_error_message": error_text,
+        "response_time_ms": _as_int(data.get("response_time_ms")),
+        "response_content_type": _content_type(response_headers),
+        "blocked": 1 if data.get("blocked") is True else 0,
+        # 接口身份只取执行时返回的快照，不做任何路径匹配
+        "endpoint_id": _as_int(endpoint.get("id")),
+        "endpoint_name": _clip(str(endpoint.get("name") or ""), 200, chars=True),
+        "endpoint_path": _clip(str(endpoint.get("path") or ""), MAX_URL_CHARS, chars=True),
+        "endpoint_method": _clip(str(endpoint.get("method") or "").upper(), 16, chars=True),
+        "endpoint_operation_id": _clip(str(endpoint.get("operation_id") or ""), 200, chars=True),
+        "endpoint_tags": _as_json_array(endpoint.get("tags"), MAX_HEADERS_BYTES),
+        "endpoint_version": _as_int(endpoint.get("version")) or 0,
+        "endpoint_deprecated": 1 if endpoint.get("deprecated") else 0,
+        "request_label": _clip(str(args.get("case_name") or ""), 200, chars=True),
+        "assertion_total": len(details),
+        "assertion_passed": passed,
+        "assertions_json": _as_json_array(details, MAX_ARGS_BYTES),
     }
 
 
@@ -402,8 +440,7 @@ def _mask_headers(raw: Any) -> str | None:
         return _clip(str(raw), MAX_HEADERS_BYTES)
 
     masked = {
-        key: ("***" if any(s in str(key).lower() for s in _SENSITIVE_HEADERS) else value)
-        for key, value in data.items()
+        key: ("***" if any(s in str(key).lower() for s in _SENSITIVE_HEADERS) else value) for key, value in data.items()
     }
     return _clip(_dumps(masked), MAX_HEADERS_BYTES)
 
@@ -425,6 +462,50 @@ def _as_json_text(raw: Any, limit: int) -> str:
         return "{}"
     text = raw if isinstance(raw, str) else _dumps(raw)
     return _clip(text, limit)
+
+
+def _as_json_array(raw: Any, limit: int) -> str:
+    """把列表序列化为合法 JSON 数组；空值返回 ``[]``。
+
+    与 ``_as_json_text`` 分开：接口标签、断言明细的默认值是数组，
+    写成 ``{}`` 会让前端按数组解析失败。
+
+    Args:
+        raw: 待序列化的值
+        limit: 字节上限，超出截断
+
+    Returns:
+        JSON 数组文本；入参为空或非列表时返回 ``[]``
+    """
+    if not raw:
+        return "[]"
+    text = raw if isinstance(raw, str) else _dumps(raw)
+    return _clip(text, limit) or "[]"
+
+
+def _as_int(value: Any) -> int | None:
+    """把数字/数字字符串转为 int；无法转换时返回 None。"""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, int):
+        return value
+    if isinstance(value, float):
+        return int(value)
+    if isinstance(value, str):
+        text = value.strip()
+        if text.lstrip("-").isdigit():
+            return int(text)
+    return None
+
+
+def _content_type(headers: Any) -> str:
+    """从响应头里大小写不敏感地取 Content-Type。"""
+    if not isinstance(headers, dict):
+        return ""
+    for key, value in headers.items():
+        if str(key).lower() == "content-type":
+            return _clip(str(value or ""), 200, chars=True)
+    return ""
 
 
 def _cap_body(body: Any) -> tuple[str | None, bool, int]:

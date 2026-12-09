@@ -24,7 +24,14 @@ AGENT_TOOL_RULES = """## 工作目录与工具约定
 - 发送请求前先 `list_environments` 确认打的是哪个环境；生产环境会被拦截，
   遇到拦截要如实告知用户，不要尝试绕过。
 - `get_space_endpoints` 支持按 `tag` 过滤：空间接口较多时先按标签取子集，
-  不要一次把整个空间的接口读进上下文。"""
+  不要一次把整个空间的接口读进上下文。
+- 调用 `send_request` 执行接口测试时**必须传 `endpoint_id`**（取自
+  `get_space_endpoints` 返回的 `id`）。传了接口 ID 后 path/method 可省略，
+  系统会按接口定义补全；报告里的「接口名称」来自该 ID 的执行时快照，
+  不传 ID 的请求会显示为「未关联接口」。
+- 同一接口有多个场景时用 `case_name` 区分，如「登录成功」「密码错误」；
+  需要做业务校验时把断言规则传给 `assertions`，不要只在自然语言里描述。
+- 接口路径含 `{id}` 这类占位符时，用 `path_params` 传实际值，不要把花括号原样发出去。"""
 
 
 AGENT_MODE_INSTRUCTIONS = {

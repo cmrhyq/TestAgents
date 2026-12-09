@@ -8,6 +8,7 @@ import { DataTable } from "@/components/shared/data-table.tsx";
 import { DownloadReportButton } from "@/components/report/download-report-button.tsx";
 import { PageHeader } from "@/components/layout/page-header.tsx";
 import { StatusBadge } from "@/components/shared/status-badge.tsx";
+import { Badge } from "@/components/ui/badge.tsx";
 import {
   Select,
   SelectContent,
@@ -63,6 +64,38 @@ const columns: Column<ReportRow>[] = [
     key: "status",
     header: "状态",
     render: (val) => <StatusBadge status={String(val ?? "")} />,
+  },
+  {
+    key: "conclusion",
+    header: "结论",
+    render: (val) => {
+      const conclusion = String(val ?? "");
+      if (conclusion === "passed") return <Badge variant="success">通过</Badge>;
+      if (conclusion === "failed") return <Badge variant="destructive">失败</Badge>;
+      if (conclusion === "blocked") return <Badge variant="warning">已拦截</Badge>;
+      if (conclusion === "running") return <Badge variant="info">运行中</Badge>;
+      return <span className="text-[12px] text-muted-foreground">—</span>;
+    },
+  },
+  {
+    key: "environment_name",
+    header: "环境",
+    render: (val) => (
+      <span
+        className="block max-w-[10rem] truncate text-[12px] text-muted-foreground"
+        title={String(val ?? "")}
+      >
+        {String(val || "—")}
+      </span>
+    ),
+  },
+  {
+    key: "endpoint_count",
+    header: "接口数",
+    className: "text-right",
+    render: (val) => (
+      <span className="tabular-nums text-[12px] text-muted-foreground">{String(val ?? 0)}</span>
+    ),
   },
   {
     key: "request_count",
