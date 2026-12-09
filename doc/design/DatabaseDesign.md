@@ -1,6 +1,6 @@
 # 数据库设计
 
-> 版本：v2.0（对应 `feature/web_ui` 分支当前实现）
+> 版本：v2.1（对应 `feature/web_ui` 分支当前实现）
 > 定位：以 `backend/src/data/models/*.py` 的 ORM 定义为准，逐表记录字段、约束、索引与外键策略；
 > 并说明若干「看起来可以简化、实际不能改」的设计取舍。
 >
@@ -37,10 +37,15 @@ SQLite 没有原生时间类型，SQLAlchemy 的 `DateTime` 落到 SQLite 也只
 3. `migrate_v3()` —— `test_run` 转 `agent_run`、新增 `agent_tool_call`、删除遗留用例三表
    （`test_case` / `test_result` / `test_summary`）。
 4. `migrate_v4()` —— 删除 `report` 表，报告改为按 `run_id` 实时聚合 `agent_tool_call`。
-5. 创建分析视图（`v_run_overview` 等）。
+5. `migrate_v5()` —— `conversation` 增加 `title_source` / `title_generated_at`，支持 LLM 生成标题。
+6. `migrate_v6()` —— `agent_tool_call` 增加接口快照、HTTP 结果与断言字段，并补接口索引。
+7. 创建分析视图（`v_run_overview` 等）。
 
-三个迁移脚本都是幂等的：重复启动不会重复建列，也不会丢数据。顺序不能调整，原因见各脚本的
+迁移脚本都是幂等的：重复启动不会重复建列，也不会丢数据。顺序不能调整，原因见各脚本的
 模块注释——`v4` 必须排在 `v3` 之后，因为 `v3` 在历史库上会重建 `report` 表以改写外键。
+`v6` 只做列与索引补齐，**不做任何 URL / 路径匹配回填**；旧行的接口字段保持空值，
+报告页显示「未关联接口」。新增接口归属必须由 `send_request` 在执行时显式传入
+`endpoint_id`，再从接口表读取并快照落库。
 
 新增表只需添加模型文件（`create_all` 会建）；给**已有表**加列或加索引必须写迁移脚本，
 `create_all` 不会 ALTER 已存在的表。
@@ -241,8 +246,8 @@ WHERE tags LIKE '%"用户"%' ESCAPE '\'
 | `tool_name` | Text | NOT NULL，default `""` | 工具名 |
 | `tool_type` | Text | NOT NULL，default `"other"` | 工具分类，见下 |
 | `args_json` | Text | NOT NULL，default `"{}"` | 入参，JSON 对象字符串 |
-| `ok` | Integer | NOT NULL，default 0 | 1=成功，0=失败 |
-| `error_type` | Text | NOT NULL，default `""` | 异常类名 / `validation` / `not_found` |
+| `ok` | Integer | NOT NULL，default 0 | 工具执行标志：1=正常返回，0=异常/参数错误；**接口成败看 `http_status_code` / `http_result`，不看 `ok`** |
+| `error_type` | Text | NOT NULL，default `""` | 异常类名 / `validation` / `not_found` / `RequestError` / `BlockedRequest` |
 | `error_message` | Text | NOT NULL，default `""` | 异常原文，不截断 |
 | `result_preview` | Text | NOT NULL，default `""` | 结果前 4000 字符 |
 | `result_chars` | Integer | NOT NULL，default 0 | 结果总字符数（截断前） |
@@ -263,6 +268,29 @@ WHERE tags LIKE '%"用户"%' ESCAPE '\'
 | `response_body` | Text | 响应体，上限 2 MB |
 | `response_body_truncated` | Integer | 1=响应体超限已截断 |
 | `response_size_bytes` | Integer | 响应体原始字节数 |
+| `response_time_ms` | Integer | HTTP 层耗时（毫秒）；旧数据为 NULL，展示时回退 `duration_ms` |
+| `response_content_type` | Text | 响应 Content-Type，避免为了一个头加载正文 |
+| `blocked` | Integer | 1=被生产环境闸门拦截；与网络异常分开计数 |
+
+### 接口快照与断言列（仅 `send_request` 填，其余工具为空）
+
+接口归属在**执行时**由显式 `endpoint_id` 确定，随后把接口信息快照到留痕行。
+报告页只读快照，不再按 URL 反查或路径匹配——接口后续改名、删除都不会改写历史报告。
+
+| 字段 | 类型 | 说明 |
+|---|---|---|
+| `endpoint_id` | Integer | 接口 ID；**不建外键**，接口删除后快照仍保留 |
+| `endpoint_name` | Text | 执行当时的接口名称 |
+| `endpoint_path` | Text | 接口模板路径，如 `/api/users/{id}` |
+| `endpoint_method` | Text | 接口定义里的 HTTP 方法 |
+| `endpoint_operation_id` | Text | OpenAPI operationId |
+| `endpoint_tags` | Text | 接口标签 JSON 数组 |
+| `endpoint_version` | Integer | 执行当时的接口版本 |
+| `endpoint_deprecated` | Integer | 1=执行时接口已废弃 |
+| `request_label` | Text | 用例/步骤名称，如「登录成功场景」 |
+| `assertion_total` | Integer | 断言总数 |
+| `assertion_passed` | Integer | 断言通过数 |
+| `assertions_json` | Text | 断言逐条明细 JSON 数组（规则、期望、实际、是否通过） |
 
 约束与索引：
 
@@ -274,13 +302,19 @@ WHERE tags LIKE '%"用户"%' ESCAPE '\'
 | `idx_atc_tool_created` | INDEX | (`tool_name`, `created_at`) |
 | `idx_atc_tool_run` | INDEX | (`tool_name`, `run_id`)，专供报告聚合 |
 | `idx_atc_http_url` | INDEX | (`http_url`) |
+| `idx_atc_endpoint` | INDEX | (`endpoint_id`, `created_at`)，按接口回看历史 |
+| `idx_atc_endpoint_run` | INDEX | (`endpoint_id`, `run_id`)，按接口聚合报告 |
 
-> **为什么 `ok` 与 HTTP 状态码分开记**。`send_request` 收到 4xx/5xx 不算工具失败——请求发出去了、
-> 响应拿到了，`ok=1` 而 `http_status_code=500` 是合法组合。报告里的「成功」按 2xx 判定，
-> 「异常」指拿不到状态码（网络错误、参数非法、被生产环境闸门拦截）。
+> **为什么 `ok` 与 HTTP 状态码分开记**。`ok` 是**所有工具共用**的执行标志：1 表示工具函数正常
+> 返回，0 表示异常、参数校验失败或工具不存在。`send_request` 收到 4xx/5xx 不算工具失败——请求
+> 发出去了、响应拿到了，`ok=1` 而 `http_status_code=500` 是合法组合。报告里的「成功」按 2xx
+> 判定，「异常」指拿不到状态码（网络错误、参数非法、被生产环境闸门拦截），生产环境拦截单独记
+> `blocked=1`。接口层结果由 API 派生为 `http_result`，断言结果由 `assertion_*` 派生，两者都不
+> 复用 `ok`。
 
 > **`error_type` 独立成列**。`runner` 会把异常转成给模型看的话术，改写后无法再归因；
-> 原始异常类名单独落库，才能统计「失败集中在哪里」。
+> 原始异常类名单独落库，才能统计「失败集中在哪里」。`send_request` 用 JSON 返回错误时
+> `ok` 仍可能为 1，留痕层会补 `RequestError` / `BlockedRequest` 到 `error_type`，但不会改 `ok`。
 
 ---
 
@@ -618,6 +652,7 @@ cd backend && uv run python app.py
 
 | 日期 | 说明 |
 |---|---|
+| 2026-12-09 | v6：`agent_tool_call` 增加接口快照、HTTP 结果与断言字段；接口归属改为 `send_request` 执行时按显式 `endpoint_id` 快照落库，报告不做 URL / 路径匹配回填 |
 | 2026-11-30 | v5：`conversation` 增加 `title_source` / `title_generated_at`；标题支持 LLM 生成，`manual` 来源不可被自动覆盖 |
 | 2026-11-18 | 补 §4.1：`tags` 的存取口径、LIKE 精确匹配原理、无 JSON1 时的聚合方案 |
 | 2026-11-04 | v2.0：按当前 ORM 全量重写。删除 `test_run` / `test_case` / `test_result` / `test_summary` / `report` 五张表的章节（已由 v3/v4 迁移删除）；新增 `agent_run` / `agent_tool_call`；补 `space.base_url` 已移除的说明；`llm_log` 增补 `run_id` 与 `idx_llm_log_run`；表数量由 15 更正为 12 |
