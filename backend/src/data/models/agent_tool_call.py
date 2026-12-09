@@ -66,6 +66,32 @@ class AgentToolCall(Base):
     response_body_truncated: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     # 响应体原始大小，字节
     response_size_bytes: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    # HTTP 层耗时（工具返回的 response_time_ms），与工具调用耗时区分
+    response_time_ms: Mapped[int | None] = mapped_column(Integer, default=None)
+    # 响应 Content-Type，供报告直接展示，避免为了一个头加载正文
+    response_content_type: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    # 1-请求被生产环境闸门拦截，0-正常放行
+    blocked: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+    # ── 接口身份快照（仅 send_request 填，其余工具为空）──────────────
+    # 执行时显式传入 endpoint_id 后从接口表读取并快照；不参与任何路径匹配。
+    # 接口可能被删除或改名，因此不建外键，保留执行当时的名称/路径。
+    endpoint_id: Mapped[int | None] = mapped_column(Integer, default=None)
+    endpoint_name: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    endpoint_path: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    endpoint_method: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    endpoint_operation_id: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    endpoint_tags: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
+    endpoint_version: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    endpoint_deprecated: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+
+    # ── 用例与断言（仅 send_request 填）──────────────────────────────
+    # 用例/步骤名称，由模型在调用时给出；为空时报告按接口名回退展示
+    request_label: Mapped[str] = mapped_column(Text, nullable=False, default="")
+    # 断言总数与通过数；assertions_json 存逐条明细
+    assertion_total: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    assertion_passed: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    assertions_json: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
 
     run: Mapped[AgentRun] = relationship(back_populates="tool_calls")
 
@@ -80,4 +106,7 @@ class AgentToolCall(Base):
         # 测试报告按 tool_name 过滤 + 按 run_id 分组，这条索引专供它
         Index("idx_atc_tool_run", "tool_name", "run_id"),
         Index("idx_atc_http_url", "http_url"),
+        # 报告按接口聚合/筛选；endpoint_id 为空的行（未关联接口）不参与
+        Index("idx_atc_endpoint", "endpoint_id", "created_at"),
+        Index("idx_atc_endpoint_run", "endpoint_id", "run_id"),
     )

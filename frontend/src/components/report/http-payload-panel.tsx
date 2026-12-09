@@ -2,6 +2,36 @@ import type { AgentToolCall, AgentToolCallDetail } from "@/lib/types.ts";
 import { formatFileSize, formatJson } from "@/lib/format";
 import { cn } from "@/lib/utils.ts";
 
+interface AssertionDetail {
+  rule?: string;
+  passed?: boolean;
+  expected?: unknown;
+  actual?: unknown;
+  operator?: string;
+  error?: string;
+}
+
+/** 解析断言明细；后端存的是 JSON 数组，解析失败时返回空数组。 */
+function parseAssertions(raw: string | null | undefined): AssertionDetail[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as AssertionDetail[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function stringifyValue(value: unknown): string {
+  if (value === null || value === undefined) return "—";
+  if (typeof value === "string") return value;
+  try {
+    return JSON.stringify(value, null, 2);
+  } catch {
+    return String(value);
+  }
+}
+
 function JsonBlock({
   label,
   raw,
@@ -36,6 +66,13 @@ function hasBody(call: AgentToolCall): call is AgentToolCallDetail {
   return "response_body" in call || "request_body" in call;
 }
 
+const HTTP_RESULT_LABELS: Record<string, string> = {
+  passed: "通过",
+  failed: "失败",
+  no_response: "无响应",
+  blocked: "已拦截",
+};
+
 interface HttpPayloadPanelProps {
   call: AgentToolCall | AgentToolCallDetail;
   /** 请求与响应正文是否已加载；未加载时展示加载入口。 */
@@ -56,6 +93,8 @@ export function HttpPayloadPanel({
   onRequestBody,
 }: HttpPayloadPanelProps) {
   const detail = bodyLoaded && hasBody(call) ? call : null;
+  const assertions = parseAssertions(detail?.assertions_json ?? call.assertions_json);
+  const hasEndpoint = Boolean(call.endpoint_id || call.endpoint_name);
 
   return (
     <div className="space-y-4">
@@ -68,10 +107,40 @@ export function HttpPayloadPanel({
         {detail && detail.response_size_bytes > 0 && (
           <span>响应体 {formatFileSize(detail.response_size_bytes)}</span>
         )}
+        {detail?.response_content_type && <span>{detail.response_content_type}</span>}
         {detail?.response_body_truncated === 1 && (
           <span className="text-warning">响应体超 2MB 已截断入库</span>
         )}
       </div>
+
+      {hasEndpoint && (
+        <div className="rounded-[3px] border border-border bg-card px-3 py-2 text-xs">
+          <div className="mb-1 flex flex-wrap items-center gap-x-4 gap-y-1">
+            <span className="font-medium text-foreground">
+              {call.endpoint_name || "未命名接口"}
+            </span>
+            <span className="font-mono text-muted-foreground">
+              {call.endpoint_method || call.http_method || ""} {call.endpoint_path || ""}
+            </span>
+            {call.endpoint_id !== null && (
+              <span className="text-muted-foreground">ID {call.endpoint_id}</span>
+            )}
+            {call.endpoint_version > 0 && (
+              <span className="text-muted-foreground">v{call.endpoint_version}</span>
+            )}
+            {call.endpoint_deprecated === 1 && <span className="text-warning">接口已废弃</span>}
+          </div>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-muted-foreground">
+            {call.endpoint_operation_id && <span>operationId: {call.endpoint_operation_id}</span>}
+            {call.endpoint_tags && call.endpoint_tags !== "[]" && (
+              <span>标签: {formatJson(call.endpoint_tags).replace(/\s+/g, " ")}</span>
+            )}
+            <span className="text-muted-foreground/80">
+              接口快照来自执行时，不随接口后续改名变化
+            </span>
+          </div>
+        </div>
+      )}
 
       {!bodyLoaded && (
         <div className="flex items-center gap-3 rounded-[3px] border border-dashed border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
@@ -108,18 +177,35 @@ export function HttpPayloadPanel({
         <div className="space-y-3">
           <h4 className="text-sm font-semibold text-foreground">响应</h4>
           <div className="space-y-2 text-sm">
-            <div>
-              <span className="font-medium text-muted-foreground">结果： </span>
-              <span
-                className={cn(
-                  "font-mono font-semibold",
-                  call.ok === 1 ? "text-success" : "text-destructive"
-                )}
-              >
-                {call.ok === 1 ? "成功" : "失败"}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <span>
+                <span className="font-medium text-muted-foreground">工具执行： </span>
+                <span
+                  className={cn(
+                    "font-mono font-semibold",
+                    call.ok === 1 ? "text-success" : "text-destructive"
+                  )}
+                >
+                  {call.ok === 1 ? "成功" : "失败"}
+                </span>
+              </span>
+              <span>
+                <span className="font-medium text-muted-foreground">接口结果： </span>
+                <span
+                  className={cn(
+                    "font-mono font-semibold",
+                    call.http_result === "passed"
+                      ? "text-success"
+                      : call.http_result === "failed"
+                        ? "text-destructive"
+                        : "text-warning"
+                  )}
+                >
+                  {HTTP_RESULT_LABELS[call.http_result] ?? call.http_result}
+                </span>
               </span>
               {call.http_status_code !== null && (
-                <span className="ml-2 font-mono text-xs text-muted-foreground">
+                <span className="font-mono text-xs text-muted-foreground">
                   HTTP {call.http_status_code}
                 </span>
               )}
@@ -132,6 +218,75 @@ export function HttpPayloadPanel({
             )}
           </div>
         </div>
+      </div>
+
+      <div className="space-y-2">
+        <h4 className="text-sm font-semibold text-foreground">
+          断言
+          {call.assertion_total > 0 && (
+            <span
+              className={cn(
+                "ml-1.5 text-xs font-normal",
+                call.assertion_failed > 0 ? "text-destructive" : "text-success"
+              )}
+            >
+              {call.assertion_passed}/{call.assertion_total} 通过
+            </span>
+          )}
+        </h4>
+        {assertions.length === 0 ? (
+          <p className="text-xs text-muted-foreground">
+            {call.assertion_total > 0 ? "断言明细未落库" : "本次请求未设置断言"}
+          </p>
+        ) : (
+          <div className="overflow-hidden rounded-md border border-border">
+            <table className="w-full text-xs">
+              <thead className="border-b border-border bg-muted/50">
+                <tr>
+                  <th className="px-3 py-2 text-left font-medium text-muted-foreground">规则</th>
+                  <th className="px-3 py-2 text-left font-medium text-muted-foreground">期望</th>
+                  <th className="px-3 py-2 text-left font-medium text-muted-foreground">实际</th>
+                  <th className="px-3 py-2 text-left font-medium text-muted-foreground">结果</th>
+                </tr>
+              </thead>
+              <tbody>
+                {assertions.map((item, index) => (
+                  <tr
+                    key={`${item.rule ?? "rule"}-${index}`}
+                    className="border-b border-border-subtle last:border-b-0"
+                  >
+                    <td className="max-w-[22rem] px-3 py-2 font-mono">
+                      {item.rule || "—"}
+                      {item.error ? (
+                        <span className="ml-1 text-destructive">({item.error})</span>
+                      ) : null}
+                    </td>
+                    <td className="max-w-[14rem] px-3 py-2 font-mono text-muted-foreground">
+                      <span className="block max-h-24 overflow-auto whitespace-pre-wrap break-all">
+                        {stringifyValue(item.expected)}
+                      </span>
+                    </td>
+                    <td className="max-w-[14rem] px-3 py-2 font-mono text-muted-foreground">
+                      <span className="block max-h-24 overflow-auto whitespace-pre-wrap break-all">
+                        {stringifyValue(item.actual)}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2">
+                      <span
+                        className={cn(
+                          "font-medium",
+                          item.passed ? "text-success" : "text-destructive"
+                        )}
+                      >
+                        {item.passed ? "通过" : "失败"}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

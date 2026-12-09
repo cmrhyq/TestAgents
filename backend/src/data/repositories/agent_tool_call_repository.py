@@ -4,6 +4,8 @@ from sqlalchemy.orm import Session, defer
 from src.data.constant.agent import HTTP_TOOL_NAME
 from src.data.models.agent_run import AgentRun
 from src.data.models.agent_tool_call import AgentToolCall
+from src.data.models.environment import Environment
+from src.data.models.space import Space
 from src.data.repositories.base import BaseRepository, RunScopedRepositoryMixin
 
 #: HTTP 2xx —— 报告里的「成功」按它算，而不是工具层的 ``ok``。
@@ -103,9 +105,20 @@ class AgentToolCallRepository(RunScopedRepositoryMixin[AgentToolCall], BaseRepos
                 # 「异常」= 连状态码都没有（网络异常 / 参数不合法 / 生产环境被拦截）。
                 # ⚠️ 不能用 ok==0 判断：``send_request`` 拿到 {"error": ...} 时工具层
                 # 仍算成功（ok=1），但根本没有响应，实测库里就有这种行。
-                func.sum(
-                    case((AgentToolCall.http_status_code.is_(None), 1), else_=0)
-                ).label("exception_count"),
+                func.sum(case((AgentToolCall.http_status_code.is_(None), 1), else_=0)).label("exception_count"),
+                # 状态码分类：3xx / 4xx / 5xx 分开，便于报告列表直接展示分布
+                func.sum(case((AgentToolCall.http_status_code.between(300, 399), 1), else_=0)).label("redirect_count"),
+                func.sum(case((AgentToolCall.http_status_code.between(400, 499), 1), else_=0)).label(
+                    "client_error_count"
+                ),
+                func.sum(case((AgentToolCall.http_status_code.between(500, 599), 1), else_=0)).label(
+                    "server_error_count"
+                ),
+                func.sum(case((AgentToolCall.blocked == 1, 1), else_=0)).label("blocked_count"),
+                func.sum(AgentToolCall.assertion_total).label("assertion_total"),
+                func.sum(AgentToolCall.assertion_passed).label("assertion_passed"),
+                func.count(func.distinct(AgentToolCall.endpoint_id)).label("endpoint_count"),
+                func.sum(case((AgentToolCall.endpoint_id.is_not(None), 1), else_=0)).label("linked_request_count"),
                 func.avg(AgentToolCall.duration_ms).label("avg_duration_ms"),
                 func.min(AgentToolCall.created_at).label("first_request_at"),
                 func.max(AgentToolCall.created_at).label("last_request_at"),
@@ -115,7 +128,11 @@ class AgentToolCallRepository(RunScopedRepositoryMixin[AgentToolCall], BaseRepos
             .subquery()
         )
 
-        joins = agg.join(AgentRun, AgentRun.id == agg.c.run_id)
+        joins = (
+            agg.join(AgentRun, AgentRun.id == agg.c.run_id)
+            .outerjoin(Space, Space.id == AgentRun.space_id)
+            .outerjoin(Environment, Environment.id == AgentRun.environment_id)
+        )
 
         count_stmt = select(func.count()).select_from(joins)
         stmt = select(
@@ -123,6 +140,14 @@ class AgentToolCallRepository(RunScopedRepositoryMixin[AgentToolCall], BaseRepos
             agg.c.request_count,
             agg.c.success_count,
             agg.c.exception_count,
+            agg.c.redirect_count,
+            agg.c.client_error_count,
+            agg.c.server_error_count,
+            agg.c.blocked_count,
+            agg.c.assertion_total,
+            agg.c.assertion_passed,
+            agg.c.endpoint_count,
+            agg.c.linked_request_count,
             agg.c.avg_duration_ms,
             agg.c.first_request_at,
             agg.c.last_request_at,
@@ -131,6 +156,8 @@ class AgentToolCallRepository(RunScopedRepositoryMixin[AgentToolCall], BaseRepos
             AgentRun.mode,
             AgentRun.space_id,
             AgentRun.created_at.label("run_created_at"),
+            Space.name.label("space_name"),
+            Environment.name.label("environment_name"),
         ).select_from(joins)
 
         # 筛选条件建在 agent_run 上，所以统计口径是「执行维度」而不是「请求维度」
@@ -159,9 +186,7 @@ class AgentToolCallRepository(RunScopedRepositoryMixin[AgentToolCall], BaseRepos
         Returns:
             留痕实体；不存在时返回 None
         """
-        stmt = select(AgentToolCall).where(
-            AgentToolCall.run_id == run_id, AgentToolCall.call_id == call_id
-        ).limit(1)
+        stmt = select(AgentToolCall).where(AgentToolCall.run_id == run_id, AgentToolCall.call_id == call_id).limit(1)
         return self._session.scalars(stmt).first()
 
     def delete_by_run_ids(self, run_ids: list[int]) -> int:

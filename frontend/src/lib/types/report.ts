@@ -9,17 +9,46 @@ import type { AgentRunBrief, AgentToolCall } from "./agent-run";
  * 失败拆成两类：`error_count`（拿到响应但非 2xx）与
  * `exception_count`（网络异常/参数错误/被拦截，连响应都没有）。
  */
+export type HttpResult = "passed" | "failed" | "no_response" | "blocked";
+export type AssertionResult = "not_set" | "passed" | "failed";
+export type ReportConclusion = "passed" | "failed" | "blocked" | "running";
+
 export interface ReportStat {
   request_count: number;
   /** HTTP 2xx 次数 */
   success_count: number;
   /** 拿到响应但非 2xx 的次数 */
   error_count: number;
-  /** 未拿到响应的次数 */
+  /** 未拿到响应的次数（含被拦截） */
   exception_count: number;
   /** 2xx 占比（0-100） */
   success_rate: number;
   avg_duration_ms: number;
+  min_duration_ms: number;
+  max_duration_ms: number;
+  p50_duration_ms: number;
+  p95_duration_ms: number;
+  /** HTTP 层平均耗时（毫秒） */
+  avg_response_time_ms: number;
+  total_response_bytes: number;
+
+  passed_request_count: number;
+  failed_request_count: number;
+  no_response_count: number;
+  blocked_count: number;
+  /** 状态码分类计数：2xx / 3xx / 4xx / 5xx / none */
+  status_counts: Record<string, number>;
+
+  linked_request_count: number;
+  unlinked_request_count: number;
+  endpoint_count: number;
+
+  assertion_total: number;
+  assertion_passed: number;
+  assertion_failed: number;
+  assertion_pass_rate: number;
+  conclusion: ReportConclusion;
+
   first_request_at: string | null;
   last_request_at: string | null;
 }
@@ -31,6 +60,8 @@ export interface Report extends ReportStat {
   status: string;
   mode: string;
   space_id: Id | null;
+  space_name: string;
+  environment_name: string;
   run_created_at: string;
 }
 

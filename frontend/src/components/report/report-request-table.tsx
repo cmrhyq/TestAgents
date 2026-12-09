@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ChevronDown, ChevronRight, Loader2 } from "lucide-react";
 
 import { useReportRequest } from "@/hooks/use-reports.ts";
 import { HttpMethodBadge } from "@/components/shared/http-method-badge.tsx";
-import type { AgentToolCall } from "@/lib/types.ts";
-import { formatDurationMs } from "@/lib/format";
+import type { AgentToolCall, HttpResult } from "@/lib/types.ts";
+import { formatDurationMs, formatFileSize, formatRelativeTime } from "@/lib/format";
 import { cn } from "@/lib/utils.ts";
 import { HttpPayloadPanel } from "./http-payload-panel";
 
@@ -20,6 +20,13 @@ function statusMeta(call: AgentToolCall): { label: string; className: string } {
   return { label: String(code), className: "text-destructive" };
 }
 
+const RESULT_META: Record<HttpResult, { label: string; className: string }> = {
+  passed: { label: "通过", className: "text-success" },
+  failed: { label: "失败", className: "text-destructive" },
+  no_response: { label: "无响应", className: "text-warning" },
+  blocked: { label: "已拦截", className: "text-warning" },
+};
+
 function RequestRow({ runId, call }: { runId: string | number; call: AgentToolCall }) {
   const [expanded, setExpanded] = useState(false);
 
@@ -27,6 +34,8 @@ function RequestRow({ runId, call }: { runId: string | number; call: AgentToolCa
   const { data: detail, isLoading, isError, refetch } = useReportRequest(runId, call.id, expanded);
 
   const status = statusMeta(call);
+  const result = RESULT_META[call.http_result] ?? RESULT_META.failed;
+  const duration = call.response_time_ms ?? call.duration_ms;
 
   return (
     <>
@@ -42,19 +51,35 @@ function RequestRow({ runId, call }: { runId: string | number; call: AgentToolCa
         <td className="w-12 px-4 py-3">
           <span className="font-mono text-xs tabular-nums text-muted-foreground">{call.seq}</span>
         </td>
-        <td className="px-4 py-3">
-          {call.http_method ? (
-            <HttpMethodBadge method={call.http_method} />
-          ) : (
-            <span className="text-xs text-muted-foreground">—</span>
-          )}
+        <td className="min-w-[16rem] max-w-[28rem] px-4 py-3">
+          <div className="flex min-w-0 items-center gap-2">
+            {call.http_method ? (
+              <HttpMethodBadge method={call.http_method} />
+            ) : (
+              <span className="text-xs text-muted-foreground">—</span>
+            )}
+            <div className="min-w-0">
+              <span
+                className="block truncate text-[13px] font-medium text-foreground"
+                title={call.endpoint_name || call.http_url || ""}
+              >
+                {call.endpoint_name || "未关联接口"}
+              </span>
+              <span
+                className="block truncate font-mono text-[11px] text-muted-foreground"
+                title={call.endpoint_path || call.http_url || ""}
+              >
+                {call.endpoint_path || call.http_url || "—"}
+              </span>
+            </div>
+          </div>
         </td>
-        <td className="max-w-[30rem] px-4 py-3">
+        <td className="max-w-[12rem] px-4 py-3">
           <span
-            className="block truncate font-mono text-xs text-muted-foreground"
-            title={call.http_url ?? ""}
+            className="block truncate text-xs text-muted-foreground"
+            title={call.request_label || ""}
           >
-            {call.http_url ?? "（未发出请求）"}
+            {call.request_label || "—"}
           </span>
         </td>
         <td className="px-4 py-3">
@@ -63,11 +88,38 @@ function RequestRow({ runId, call }: { runId: string | number; call: AgentToolCa
           </span>
         </td>
         <td className="px-4 py-3">
+          <span className={cn("text-xs font-medium", result.className)}>{result.label}</span>
+        </td>
+        <td className="px-4 py-3">
+          {call.assertion_total > 0 ? (
+            <span
+              className={cn(
+                "font-mono text-xs tabular-nums",
+                call.assertion_failed > 0 ? "text-destructive" : "text-success"
+              )}
+            >
+              {call.assertion_passed}/{call.assertion_total}
+            </span>
+          ) : (
+            <span className="text-xs text-muted-foreground">—</span>
+          )}
+        </td>
+        <td className="px-4 py-3">
           <span className="font-mono text-xs tabular-nums text-muted-foreground">
-            {formatDurationMs(call.duration_ms)}
+            {formatDurationMs(duration)}
           </span>
         </td>
-        <td className="max-w-[16rem] px-4 py-3">
+        <td className="px-4 py-3">
+          <span className="font-mono text-xs tabular-nums text-muted-foreground">
+            {call.response_size_bytes > 0 ? formatFileSize(call.response_size_bytes) : "—"}
+          </span>
+        </td>
+        <td className="whitespace-nowrap px-4 py-3">
+          <span className="text-xs text-muted-foreground">
+            {call.created_at ? formatRelativeTime(call.created_at) : "—"}
+          </span>
+        </td>
+        <td className="max-w-[14rem] px-4 py-3">
           {call.error_type ? (
             <span className="block truncate text-xs text-destructive" title={call.error_message}>
               {call.error_type}
@@ -80,7 +132,7 @@ function RequestRow({ runId, call }: { runId: string | number; call: AgentToolCa
 
       {expanded && (
         <tr className="border-b border-border-subtle bg-muted/30">
-          <td colSpan={7} className="px-4 py-4">
+          <td colSpan={11} className="px-4 py-4">
             {isLoading && (
               <div className="flex items-center gap-2 py-6 text-xs text-muted-foreground">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -127,46 +179,98 @@ export function ReportRequestTable({
   requests,
   emptyText = "这次执行没有发出任何 HTTP 请求",
 }: ReportRequestTableProps) {
+  const [onlyFailed, setOnlyFailed] = useState(false);
+  const [keyword, setKeyword] = useState("");
+
+  const visible = useMemo(() => {
+    const text = keyword.trim().toLowerCase();
+    return requests.filter((call) => {
+      if (onlyFailed && call.http_result === "passed") return false;
+      if (!text) return true;
+      return [call.endpoint_name, call.endpoint_path, call.request_label, call.http_url]
+        .filter(Boolean)
+        .some((value) => String(value).toLowerCase().includes(text));
+    });
+  }, [requests, onlyFailed, keyword]);
+
   return (
-    <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs">
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className="border-b border-border bg-muted/50">
-            <tr>
-              <th className="w-10 px-4 py-2.5" />
-              <th className="w-12 px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">
-                #
-              </th>
-              <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">
-                方法
-              </th>
-              <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">
-                接口
-              </th>
-              <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">
-                状态
-              </th>
-              <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">
-                耗时
-              </th>
-              <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">
-                错误
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {requests.map((call) => (
-              <RequestRow key={String(call.id)} runId={runId} call={call} />
-            ))}
-            {requests.length === 0 && (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex items-center gap-1.5 text-[12px] text-muted-foreground">
+          <input
+            type="checkbox"
+            className="h-3.5 w-3.5 rounded border-border"
+            checked={onlyFailed}
+            onChange={(event) => setOnlyFailed(event.target.checked)}
+          />
+          只看失败 / 异常
+        </label>
+        <input
+          type="search"
+          value={keyword}
+          onChange={(event) => setKeyword(event.target.value)}
+          placeholder="按接口名称、路径或用例筛选"
+          className="h-7 w-[16rem] rounded-[3px] border border-border bg-card px-2 text-[12px] text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-accent"
+        />
+        {(onlyFailed || keyword) && (
+          <span className="text-[12px] text-muted-foreground">
+            显示 {visible.length} / {requests.length} 条
+          </span>
+        )}
+      </div>
+
+      <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="border-b border-border bg-muted/50">
               <tr>
-                <td colSpan={7} className="px-4 py-12 text-center text-muted-foreground">
-                  {emptyText}
-                </td>
+                <th className="w-10 px-4 py-2.5" />
+                <th className="w-12 px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">
+                  #
+                </th>
+                <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">
+                  接口
+                </th>
+                <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">
+                  用例
+                </th>
+                <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">
+                  状态
+                </th>
+                <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">
+                  结果
+                </th>
+                <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">
+                  断言
+                </th>
+                <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">
+                  耗时
+                </th>
+                <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">
+                  响应大小
+                </th>
+                <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">
+                  时间
+                </th>
+                <th className="px-4 py-2.5 text-left text-xs font-medium text-muted-foreground">
+                  错误
+                </th>
               </tr>
-            )}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {visible.map((call) => (
+                <RequestRow key={String(call.id)} runId={runId} call={call} />
+              ))}
+              {visible.length === 0 && (
+                <tr>
+                  <td colSpan={11} className="px-4 py-12 text-center text-muted-foreground">
+                    {requests.length === 0 ? emptyText : "没有符合筛选条件的请求"}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

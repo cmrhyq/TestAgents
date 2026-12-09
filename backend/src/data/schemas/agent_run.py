@@ -38,6 +38,14 @@ class AgentRunBrief(BaseModel):
     """执行记录摘要，嵌入报告详情使用。"""
 
     id: int
+    space_id: int | None = None
+    environment_id: int | None = None
+    trigger_type: str = "chat"
+    # 以下三项由报告接口按运行时关联补入，便于页面直接展示
+    space_name: str = ""
+    environment_name: str = ""
+    environment_base_url: str = ""
+    is_production: int = 0
     title: str = ""
     mode: str = "agent"
     status: str = "running"
@@ -69,6 +77,10 @@ class AgentToolCallBrief(BaseModel):
     http_method: str | None = None
     http_url: str | None = None
     http_status_code: int | None = None
+    endpoint_id: int | None = None
+    endpoint_name: str = ""
+    endpoint_path: str = ""
+    request_label: str = ""
     duration_ms: int = 0
     error_type: str = ""
     error_message: str = ""

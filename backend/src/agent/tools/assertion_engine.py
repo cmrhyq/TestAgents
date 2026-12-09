@@ -5,6 +5,7 @@
 HTTP 状态码或响应耗时（毫秒）。
 """
 
+import json
 import re
 from typing import Any
 
@@ -26,6 +27,33 @@ _OPERATORS_BY_LENGTH = [
     (">", ">"),
     ("<", "<"),
 ]
+
+
+def parse_rules(raw: str) -> list[str]:
+    """把多行文本或 JSON 数组归一化为断言规则列表。
+
+    ``send_request`` 与 ``evaluate_assertions`` 共用同一套解析逻辑，避免两个
+    入口对「多行文本 / JSON 数组」的支持不一致。
+
+    Args:
+        raw: 原始规则文本
+
+    Returns:
+        去除首尾空白后的规则列表；空输入返回空列表
+    """
+    text = (raw or "").strip()
+    if not text:
+        return []
+
+    if text.startswith("["):
+        try:
+            parsed = json.loads(text)
+            if isinstance(parsed, list):
+                return [str(item).strip() for item in parsed if str(item).strip()]
+        except json.JSONDecodeError:
+            pass
+
+    return [line.strip() for line in text.splitlines() if line.strip()]
 
 
 class AssertionEngine:

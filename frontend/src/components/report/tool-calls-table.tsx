@@ -17,7 +17,10 @@ interface ExpandableRowProps {
 function ExpandableRow({ call, bodyLoaded, loadingBody, onRequestBody }: ExpandableRowProps) {
   const [expanded, setExpanded] = useState(false);
 
-  const target = call.http_url ?? call.tool_name;
+  // 接口名称优先；未关联接口时回退 URL/工具名。这里只展示快照，不做路径匹配。
+  const target = call.endpoint_name
+    ? `${call.endpoint_name}${call.endpoint_path ? ` · ${call.endpoint_path}` : ""}`
+    : (call.http_url ?? call.tool_name);
   const failed = call.ok !== 1;
 
   return (

@@ -122,9 +122,7 @@ class TestStart:
         assert recorder.start(space_id=SPACE_ID) is None
         assert recorder.run_id is None
         # 以下调用不得抛出
-        recorder.tool_call(
-            step=1, seq=1, call_id="c", name="x", args={}, outcome=ToolOutcome(ok=True), duration_ms=1
-        )
+        recorder.tool_call(step=1, seq=1, call_id="c", name="x", args={}, outcome=ToolOutcome(ok=True), duration_ms=1)
         recorder.finish(status="completed")
 
 
@@ -205,8 +203,13 @@ class TestToolCall:
         }
         for seq, name in enumerate(cases, start=1):
             recorder.tool_call(
-                step=1, seq=seq, call_id=f"c{seq}", name=name, args={},
-                outcome=ToolOutcome(ok=True, text="{}"), duration_ms=1,
+                step=1,
+                seq=seq,
+                call_id=f"c{seq}",
+                name=name,
+                args={},
+                outcome=ToolOutcome(ok=True, text="{}"),
+                duration_ms=1,
             )
 
         got = {row.tool_name: row.tool_type for row in _calls(maker, run_id)}
@@ -218,8 +221,13 @@ class TestToolCall:
         text = "x" * 9000
 
         recorder.tool_call(
-            step=1, seq=1, call_id="c", name="read_file", args={},
-            outcome=ToolOutcome(ok=True, text=text), duration_ms=1,
+            step=1,
+            seq=1,
+            call_id="c",
+            name="read_file",
+            args={},
+            outcome=ToolOutcome(ok=True, text=text),
+            duration_ms=1,
         )
 
         row = _calls(maker, run_id)[0]
@@ -232,8 +240,13 @@ class TestToolCall:
         # 没有调用 start，run_id 为 None
 
         recorder.tool_call(
-            step=1, seq=1, call_id="c", name="x", args={},
-            outcome=ToolOutcome(ok=True), duration_ms=1,
+            step=1,
+            seq=1,
+            call_id="c",
+            name="x",
+            args={},
+            outcome=ToolOutcome(ok=True),
+            duration_ms=1,
         )
 
         from src.data.models.agent_tool_call import AgentToolCall
@@ -267,10 +280,19 @@ class TestHttpExtraction:
         recorder, run_id, maker = self._start(scope)
 
         recorder.tool_call(
-            step=1, seq=1, call_id="c1", name="send_request",
-            args={"method": "post", "url": "https://api.example.com/v1/orders",
-                  "headers": {"content-type": "application/json"}, "body": {"page": 1}, "params": {"a": 1}},
-            outcome=self._http_outcome(), duration_ms=88,
+            step=1,
+            seq=1,
+            call_id="c1",
+            name="send_request",
+            args={
+                "method": "post",
+                "url": "https://api.example.com/v1/orders",
+                "headers": {"content-type": "application/json"},
+                "body": {"page": 1},
+                "params": {"a": 1},
+            },
+            outcome=self._http_outcome(),
+            duration_ms=88,
         )
 
         row = _calls(maker, run_id)[0]
@@ -287,7 +309,10 @@ class TestHttpExtraction:
         recorder, run_id, maker = self._start(scope)
 
         recorder.tool_call(
-            step=1, seq=1, call_id="c1", name="send_request",
+            step=1,
+            seq=1,
+            call_id="c1",
+            name="send_request",
             args={
                 "method": "GET",
                 "headers": {"Authorization": "Bearer super-secret", "Cookie": "sid=abc", "Accept": "*/*"},
@@ -312,8 +337,13 @@ class TestHttpExtraction:
         huge = "y" * (MAX_RESPONSE_BODY_BYTES + 5_000)
 
         recorder.tool_call(
-            step=1, seq=1, call_id="c1", name="send_request",
-            args={"method": "GET"}, outcome=self._http_outcome(body=huge), duration_ms=10,
+            step=1,
+            seq=1,
+            call_id="c1",
+            name="send_request",
+            args={"method": "GET"},
+            outcome=self._http_outcome(body=huge),
+            duration_ms=10,
         )
 
         row = _calls(maker, run_id)[0]
@@ -327,10 +357,17 @@ class TestHttpExtraction:
         recorder, run_id, maker = self._start(scope)
 
         recorder.tool_call(
-            step=1, seq=1, call_id="c1", name="send_request",
+            step=1,
+            seq=1,
+            call_id="c1",
+            name="send_request",
             args={"method": "GET"},
-            outcome=ToolOutcome(ok=False, error_type="ConnectError", error_message="timeout",
-                                text=json.dumps({"error": "timeout", "url": "https://x.dev"})),
+            outcome=ToolOutcome(
+                ok=False,
+                error_type="ConnectError",
+                error_message="timeout",
+                text=json.dumps({"error": "timeout", "url": "https://x.dev"}),
+            ),
             duration_ms=3000,
         )
 
@@ -339,13 +376,89 @@ class TestHttpExtraction:
         assert row.http_url == "https://x.dev"
         assert row.http_status_code is None
 
+    def test_endpoint_snapshot_and_assertions_are_persisted(self, scope):
+        """接口归属只在执行时取快照，不靠后续路径匹配。"""
+        recorder, run_id, maker = self._start(scope)
+
+        recorder.tool_call(
+            step=1,
+            seq=1,
+            call_id="c1",
+            name="send_request",
+            args={"method": "GET", "case_name": "查询用户详情"},
+            outcome=self._http_outcome(
+                response_time_ms=88.5,
+                endpoint={
+                    "id": 321,
+                    "name": "用户详情",
+                    "path": "/api/users/{id}",
+                    "method": "GET",
+                    "operation_id": "getUserById",
+                    "tags": ["user"],
+                    "version": 3,
+                    "deprecated": False,
+                },
+                assertions={
+                    "all_passed": False,
+                    "details": [
+                        {"rule": "$.code == 0", "passed": True},
+                        {"rule": "$.data.id exists", "passed": False},
+                    ],
+                },
+            ),
+            duration_ms=100,
+        )
+
+        row = _calls(maker, run_id)[0]
+        assert row.endpoint_id == 321
+        assert row.endpoint_name == "用户详情"
+        assert row.endpoint_path == "/api/users/{id}"
+        assert row.endpoint_method == "GET"
+        assert row.endpoint_operation_id == "getUserById"
+        assert json.loads(row.endpoint_tags) == ["user"]
+        assert row.endpoint_version == 3
+        assert row.endpoint_deprecated == 0
+        assert row.request_label == "查询用户详情"
+        assert row.response_time_ms == 88
+        assert row.response_content_type == "application/json"
+        assert row.assertion_total == 2
+        assert row.assertion_passed == 1
+        assert len(json.loads(row.assertions_json)) == 2
+
+    def test_blocked_response_is_flagged(self, scope):
+        recorder, run_id, maker = self._start(scope)
+
+        recorder.tool_call(
+            step=1,
+            seq=1,
+            call_id="c1",
+            name="send_request",
+            args={"method": "POST"},
+            outcome=ToolOutcome(
+                ok=True,
+                text=json.dumps({"error": "生产环境已拦截", "blocked": True}),
+            ),
+            duration_ms=1,
+        )
+
+        row = _calls(maker, run_id)[0]
+        assert row.blocked == 1
+        assert row.http_status_code is None
+        # ok 不改，但错误列要让报告能解释「为什么没有响应」
+        assert row.error_type == "BlockedRequest"
+        assert row.error_message == "生产环境已拦截"
+
     def test_non_json_outcome_leaves_http_columns_null(self, scope):
         recorder, run_id, maker = self._start(scope)
 
         recorder.tool_call(
-            step=1, seq=1, call_id="c1", name="send_request",
+            step=1,
+            seq=1,
+            call_id="c1",
+            name="send_request",
             args={"method": "GET"},
-            outcome=ToolOutcome(ok=True, text="纯文本响应"), duration_ms=10,
+            outcome=ToolOutcome(ok=True, text="纯文本响应"),
+            duration_ms=10,
         )
 
         row = _calls(maker, run_id)[0]
@@ -368,8 +481,13 @@ class TestFinish:
 
         for seq, (ok, duration) in enumerate([(True, 100), (True, 200), (False, 300)], start=1):
             recorder.tool_call(
-                step=1, seq=seq, call_id=f"c{seq}", name="send_request", args={"method": "GET"},
-                outcome=ToolOutcome(ok=ok, text='{"status_code": 200}'), duration_ms=duration,
+                step=1,
+                seq=seq,
+                call_id=f"c{seq}",
+                name="send_request",
+                args={"method": "GET"},
+                outcome=ToolOutcome(ok=ok, text='{"status_code": 200}'),
+                duration_ms=duration,
             )
         recorder.finish(status="completed")
 

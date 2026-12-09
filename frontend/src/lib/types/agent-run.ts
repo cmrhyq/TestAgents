@@ -1,4 +1,5 @@
 import type { Id, PaginatedResponse } from "./common";
+import type { AssertionResult, HttpResult } from "./report";
 
 /** 工具分类，取值与后端 `agent_tool_call.tool_type` 的 CHECK 约束一致。 */
 export type ToolType =
@@ -54,6 +55,13 @@ export type AgentRunListResponse = PaginatedResponse<AgentRun>;
 /** 报告详情里嵌入的执行记录摘要。 */
 export interface AgentRunBrief {
   id: Id;
+  space_id: Id | null;
+  environment_id: Id | null;
+  trigger_type: string;
+  space_name: string;
+  environment_name: string;
+  environment_base_url: string;
+  is_production: number;
   title: string;
   mode: string;
   status: string;
@@ -83,6 +91,10 @@ export interface AgentToolCallBrief {
   http_method: string | null;
   http_url: string | null;
   http_status_code: number | null;
+  endpoint_id: Id | null;
+  endpoint_name: string;
+  endpoint_path: string;
+  request_label: string;
   duration_ms: number;
   error_type: string;
   error_message: string;
@@ -99,6 +111,24 @@ export interface AgentToolCall extends AgentToolCallBrief {
   /** 1 表示落库时超 2MB 被截断 */
   response_body_truncated: number;
   response_size_bytes: number;
+  response_time_ms: number | null;
+  response_content_type: string;
+  /** 1 表示被生产环境闸门拦截 */
+  blocked: number;
+
+  endpoint_method: string;
+  endpoint_operation_id: string;
+  endpoint_tags: string;
+  endpoint_version: number;
+  endpoint_deprecated: number;
+
+  assertion_total: number;
+  assertion_passed: number;
+  assertion_failed: number;
+  assertions_json: string;
+  /** 接口层结果，与工具层 ok 解耦 */
+  http_result: HttpResult;
+  assertion_result: AssertionResult;
 }
 
 /** 工具调用留痕详情；仅 `include_body=true` 时返回正文字段。 */

@@ -9,7 +9,7 @@ import json
 
 from langchain_core.tools import BaseTool, tool
 
-from src.agent.tools.assertion_engine import AssertionEngine
+from src.agent.tools.assertion_engine import AssertionEngine, parse_rules
 from src.agent.tools.jsonpath import extract_jsonpath as _extract_jsonpath
 from src.core.logging import get_logger
 from src.utils.json_utils import as_object
@@ -48,7 +48,7 @@ def make_executor_tools() -> list[BaseTool]:
             status_code: HTTP 状态码
             response_time: 响应耗时（毫秒）
         """
-        rule_list = _parse_rules(rules)
+        rule_list = parse_rules(rules)
         if not rule_list:
             return json.dumps({"error": "未提供有效的断言规则"}, ensure_ascii=False)
 
@@ -80,20 +80,3 @@ def make_executor_tools() -> list[BaseTool]:
         return json.dumps(result, ensure_ascii=False, default=str)
 
     return [evaluate_assertions, extract_jsonpath]
-
-
-def _parse_rules(rules: str) -> list[str]:
-    """把多行文本或 JSON 数组归一化为规则列表。"""
-    raw = (rules or "").strip()
-    if not raw:
-        return []
-
-    if raw.startswith("["):
-        try:
-            parsed = json.loads(raw)
-            if isinstance(parsed, list):
-                return [str(r).strip() for r in parsed if str(r).strip()]
-        except json.JSONDecodeError:
-            pass
-
-    return [line.strip() for line in raw.splitlines() if line.strip()]

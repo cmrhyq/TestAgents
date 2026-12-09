@@ -8,11 +8,15 @@ from __future__ import annotations
 
 import json
 import threading
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
+from sqlalchemy import create_engine
+from sqlalchemy.orm import sessionmaker
 
 from src.agent.tools.http_tools import _prepare_body, make_http_tools
+from src.data.models.base import Base
 
 
 class _EchoHandler(BaseHTTPRequestHandler):
@@ -272,3 +276,130 @@ class TestSendRequestBodyOnWire:
 
         assert result.get("status_code") == 200, result
         assert _last(received)["raw"] == b'{"a": 1}'
+
+
+# ---------------------------------------------------------------------------
+#  接口身份：显式 endpoint_id 与执行时快照
+# ---------------------------------------------------------------------------
+
+
+def _endpoint_scope(maker):
+    """构造与 AgentRunRecorder 同形态的 session 作用域。"""
+
+    @contextmanager
+    def _scope():
+        session = maker()
+        try:
+            yield session
+            session.commit()
+        except Exception:
+            session.rollback()
+            raise
+        finally:
+            session.close()
+
+    return _scope
+
+
+@pytest.fixture()
+def endpoint_send(echo):
+    """构造带空间/环境/接口的发送工具，返回 `(tool, received)`。"""
+    base, received = echo
+    engine = create_engine("sqlite://")
+    Base.metadata.create_all(engine)
+    maker = sessionmaker(bind=engine, expire_on_commit=False)
+
+    with maker() as session:
+        from src.data.models.endpoint import Endpoint
+        from src.data.models.environment import Environment
+        from src.data.models.space import Space
+
+        session.add(Space(id=1, name="接口空间", workspace_path="workspaces/1"))
+        session.add(
+            Environment(
+                id=10,
+                space_id=1,
+                name="dev",
+                base_url=base,
+                variables="{}",
+                is_default=1,
+                is_production=0,
+            )
+        )
+        session.add(
+            Endpoint(
+                id=100,
+                space_id=1,
+                operation_id="getUserById",
+                name="用户详情",
+                path="/users/{id}",
+                method="GET",
+                tags='["user"]',
+                summary="",
+                description="",
+                params=None,
+                headers="{}",
+                body=None,
+                responses="[]",
+                security="[]",
+                content_type="application/json",
+                deprecated=0,
+                status=1,
+                version=3,
+            )
+        )
+        session.commit()
+
+    tools = {
+        tool.name: tool for tool in make_http_tools(space_id=1, environment_id=10, session_scope=_endpoint_scope(maker))
+    }
+    try:
+        yield tools["send_request"], received
+    finally:
+        engine.dispose()
+
+
+@pytest.mark.unit
+class TestEndpointIdentity:
+    """`send_request` 按 `endpoint_id` 读取接口并返回执行时快照。"""
+
+    def test_endpoint_snapshot_and_path_params(self, endpoint_send):
+        tool, received = endpoint_send
+
+        body = json.loads(
+            tool.invoke(
+                {
+                    "endpoint_id": 100,
+                    "path_params": {"id": 7},
+                    "assertions": "$.ok == true",
+                    "case_name": "查询用户详情",
+                }
+            )
+        )
+
+        assert _last(received)["path"] == "/users/7"
+        assert body["endpoint"]["id"] == 100
+        assert body["endpoint"]["name"] == "用户详情"
+        assert body["endpoint"]["path"] == "/users/{id}"
+        assert body["endpoint"]["method"] == "GET"
+        assert body["endpoint"]["operation_id"] == "getUserById"
+        assert body["endpoint"]["tags"] == ["user"]
+        assert body["case_name"] == "查询用户详情"
+        assert body["assertions"]["all_passed"] is True
+        assert body["assertions"]["details"][0]["rule"] == "$.ok == true"
+
+    def test_missing_path_param_does_not_send(self, endpoint_send):
+        tool, received = endpoint_send
+
+        body = json.loads(tool.invoke({"endpoint_id": 100}))
+
+        assert "path_params" in body["error"]
+        assert received == []
+
+    def test_unknown_endpoint_id_does_not_send(self, endpoint_send):
+        tool, received = endpoint_send
+
+        body = json.loads(tool.invoke({"endpoint_id": 999}))
+
+        assert "不存在" in body["error"]
+        assert received == []

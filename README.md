@@ -326,12 +326,25 @@ A report is no longer a file row — it is **one execution's HTTP calls**, aggre
 | `GET /api/v1/reports/{run_id}` | Run summary + per-request list (no bodies) |
 | `GET /api/v1/reports/{run_id}/requests/{request_id}` | One request's full request/response payload (lazy-loaded by the UI) |
 
-Success rate is computed from **HTTP 2xx**, not the tool-layer `ok` flag: `send_request` never raises on
-4xx/5xx, so `ok=1 + status 500` is a real combination. Failures are split into `error_count` (response
+Success rate is computed from **HTTP 2xx**, not the tool-layer `ok` flag. `ok` is the shared
+"tool returned normally" flag for every tool; `send_request` never raises on 4xx/5xx, so
+`ok=1 + status 500` is a real combination. Failures are split into `error_count` (response
 received, non-2xx) and `exception_count` (no status code at all — network error, invalid args, or blocked
-by the production gate).
+by the production gate). Production-gate blocks are counted separately in `blocked_count`.
 
-The old `report` table and the file-download endpoint are gone; migration `v4` drops the table if it exists.
+Endpoint identity is never inferred from the URL. `send_request` takes an explicit
+`endpoint_id` (from `get_space_endpoints`); at execution time the endpoint name, template
+path, method, operationId, tags and version are snapshotted into `agent_tool_call`, and the
+report only reads that snapshot. Renaming or deleting an endpoint later does not rewrite
+history; requests without `endpoint_id` are shown as "unlinked endpoint".
+
+Pass `assertions` to `send_request` for business validation. Results are persisted as
+`assertion_total` / `assertion_passed` / `assertions_json`, and the report keeps HTTP success
+rate and assertion pass rate as separate metrics. Use `case_name` to distinguish scenarios
+of the same endpoint.
+
+The old `report` table and the file-download endpoint are gone; migration `v4` drops the table if it exists;
+migration `v6` adds endpoint snapshot, HTTP result and assertion fields to `agent_tool_call`.
 
 ---
 
