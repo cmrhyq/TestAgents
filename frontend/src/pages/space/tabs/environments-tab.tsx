@@ -26,12 +26,7 @@ export interface EnvironmentsTabProps {
 }
 
 /** 环境 tab：以卡片列表展示与管理环境。 */
-export function EnvironmentsTab({
-  spaceId,
-  onAdd,
-  onEdit,
-  onDelete,
-}: EnvironmentsTabProps) {
+export function EnvironmentsTab({ spaceId, onAdd, onEdit, onDelete }: EnvironmentsTabProps) {
   const [deleteTarget, setDeleteTarget] = useState<Environment | null>(null);
 
   // 查询放在 tab 内：切到本 tab（组件挂载）时才拉取环境列表
@@ -41,7 +36,6 @@ export function EnvironmentsTab({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-muted-foreground">为不同的部署目标管理环境。</p>
         <Button size="sm" onClick={onAdd}>
           <Plus className="mr-2 h-4 w-4" />
           添加环境

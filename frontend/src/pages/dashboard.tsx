@@ -24,11 +24,10 @@ interface StatCardProps {
   value: string | number;
   unit?: string;
   icon: LucideIcon;
-  hint?: string;
 }
 
-/** 顶部读数卡：一枚指标 + 一行口径说明。 */
-function StatCard({ label, value, unit, icon: Icon, hint }: StatCardProps) {
+/** 顶部读数卡：一枚指标。 */
+function StatCard({ label, value, unit, icon: Icon }: StatCardProps) {
   return (
     <div className="rounded-lg border border-border bg-card p-4">
       <div className="flex items-center justify-between gap-2">
@@ -43,7 +42,6 @@ function StatCard({ label, value, unit, icon: Icon, hint }: StatCardProps) {
         </span>
         {unit && <span className="text-[12px] text-muted-foreground">{unit}</span>}
       </div>
-      {hint && <p className="mt-0.5 text-[11px] leading-4 text-muted-foreground">{hint}</p>}
     </div>
   );
 }
@@ -87,16 +85,10 @@ export default function DashboardPage() {
       />
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <StatCard label="测试空间" value={stats.totalSpaces} icon={Folder} hint="已建立的隔离工作区" />
-        <StatCard label="接口总数" value={stats.totalEndpoints} icon={Globe} hint="所有空间登记的接口" />
-        <StatCard label="执行记录" value={stats.totalRuns} icon={Activity} hint="累计 Agent 执行轮次" />
-        <StatCard
-          label="近期成功率"
-          value={stats.recentSuccessRate}
-          unit="%"
-          icon={CheckCircle2}
-          hint="最近 8 次执行按调用次数加权"
-        />
+        <StatCard label="测试空间" value={stats.totalSpaces} icon={Folder} />
+        <StatCard label="接口总数" value={stats.totalEndpoints} icon={Globe} />
+        <StatCard label="执行记录" value={stats.totalRuns} icon={Activity} />
+        <StatCard label="近期成功率" value={stats.recentSuccessRate} unit="%" icon={CheckCircle2} />
       </div>
 
       <div className="grid gap-3 lg:grid-cols-3">
@@ -162,9 +154,9 @@ export default function DashboardPage() {
             </div>
             <div className="flex flex-col p-1.5">
               {[
-                { to: "/spaces", label: "管理测试空间", desc: "环境、接口与知识库", icon: Folder },
-                { to: "/reports", label: "查看测试报告", desc: "逐条请求与响应", icon: Activity },
-                { to: "/skills", label: "技能管理", desc: "扩展 Agent 能力", icon: Sparkles },
+                { to: "/spaces", label: "管理测试空间", icon: Folder },
+                { to: "/reports", label: "查看测试报告", icon: Activity },
+                { to: "/skills", label: "技能管理", icon: Sparkles },
               ].map((item) => (
                 <Link
                   key={item.to}
@@ -178,9 +170,6 @@ export default function DashboardPage() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13px] font-medium leading-5 text-foreground">
                       {item.label}
-                    </span>
-                    <span className="block truncate text-[11px] leading-4 text-muted-foreground">
-                      {item.desc}
                     </span>
                   </span>
                   <ArrowRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />

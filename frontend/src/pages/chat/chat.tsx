@@ -2,11 +2,7 @@ import { useEffect, useRef } from "react";
 import { Navigate, useParams, useSearchParams } from "react-router-dom";
 
 import { useChat } from "@/hooks/use-chat.ts";
-import {
-  UserBubble,
-  AssistantBubble,
-  StreamingTurn,
-} from "@/components/chat/message-bubbles";
+import { UserBubble, AssistantBubble, StreamingTurn } from "@/components/chat/message-bubbles";
 import { ChatInput } from "@/components/chat/chat-input";
 import { useSpace } from "@/hooks/use-spaces";
 
@@ -70,9 +66,6 @@ export default function ChatPage() {
           <span className="shrink-0 text-muted-foreground">空间</span>
           <span className="truncate font-medium text-foreground">{space?.name ?? "…"}</span>
         </span>
-        <span className="hidden shrink-0 text-[12px] text-muted-foreground sm:block">
-          上下文已绑定当前空间
-        </span>
       </div>
 
       <div ref={scrollRef} className="flex flex-1 flex-col overflow-y-auto">
@@ -82,9 +75,6 @@ export default function ChatPage() {
               <h1 className="text-[24px] font-semibold leading-8 tracking-[-0.02em] text-foreground">
                 你想测试什么？
               </h1>
-              <p className="mt-1.5 text-[13px] leading-5 text-muted-foreground">
-                选好模式与技能，用自然语言下达测试指令。接口、环境与知识库都来自当前空间。
-              </p>
             </div>
           </div>
         ) : (

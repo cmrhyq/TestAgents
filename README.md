@@ -34,7 +34,7 @@ Talk to your APIs in natural language. The agent picks its own tools — under a
 - **Three-layer memory** — in-request context, cross-session memory per space (DB as source of truth, mirrored to `memory/MEMORY.md`), and a document knowledge base with chunking + optional vector search
 - **OpenAPI 3.x parsing** (JSON / YAML) with automatic endpoint extraction and persistence
 - **Assertion engine** — JSONPath-based rules (`==`, `contains`, `matches`, `status_code`, `response_time`, …) exposed to the agent as tools
-- **Production guard** — environments flagged `is_production` reject write methods and out-of-domain URLs
+- **Production guard** — environments flagged `is_production` reject every request, and URLs must stay on the environment domain
 - **Graceful degradation** — ChromaDB and embeddings are off by default; the knowledge base falls back to lexical search instead of failing
 - **Everything persisted** — messages, per-tool-call traces with HTTP request/response payloads, and per-LLM-call token and cost rows; a run can be replayed offline (see [Test Reports](#test-reports) and [Usage](#usage))
 

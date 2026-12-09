@@ -34,7 +34,7 @@
 - **三层记忆** — 请求内上下文、按空间隔离的跨会话记忆（DB 为真源，镜像到 `memory/MEMORY.md`）、文档知识库（切片 + 可选向量检索）
 - **OpenAPI 3.x 解析**（JSON / YAML），自动提取接口并入库
 - **断言引擎** — 基于 JSONPath 的规则（`==`、`contains`、`matches`、`status_code`、`response_time` 等），以工具形式暴露给 Agent
-- **生产环境闸门** — 标记 `is_production` 的环境拒绝写方法与越界域名
+- **生产环境闸门** — 标记 `is_production` 的环境拒绝所有请求，URL 必须属于该环境域名
 - **优雅降级** — ChromaDB 与 embedding 默认关闭，知识库自动走词法检索而不是直接报错
 - **全链路持久化** —— 消息、每次工具调用（含 HTTP 请求/响应正文）与每次 LLM 调用的 token/成本都落库，一轮执行可离线回放（见 [测试报告](#测试报告) 与 [使用示例](#使用示例)）
 
@@ -205,7 +205,7 @@ LLMTestAgent/
 | 分组 | 工具 | 约束 |
 |---|---|---|
 | 文件 | `read_file`、`write_file`、`list_directory`、`delete_file` | 解析后的路径必须留在空间根内；`AGENTS.md` 与 `memory/MEMORY.md` 受保护 |
-| HTTP | `list_environments`、`send_request` | 生产环境拒绝写方法；URL 必须属于该环境 |
+| HTTP | `list_environments`、`send_request` | 生产环境拒绝所有请求；URL 必须属于该环境 |
 | 数据 | `get_space_endpoints`、`get_endpoint_detail_by_id`、`search_space` | 一律按 `space_id` 过滤 |
 | 记忆 | `recall`、`remember`、`forget` | 写入同步 `memory/MEMORY.md` 镜像 |
 | 知识库 | `knowledge_search` | 向量不可用时降级词法检索 |

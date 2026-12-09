@@ -72,7 +72,6 @@ export default function RunDetailPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title={data.title || `执行 ${String(data.id)}`}
-        annotation={`执行记录 ${String(data.id)}`}
         meta={
           <>
             <StatusBadge status={data.status} />

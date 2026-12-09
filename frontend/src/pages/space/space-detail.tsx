@@ -93,7 +93,6 @@ export default function SpaceDetailPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title={space.name}
-        annotation={`空间 ${String(space.id)}`}
         meta={
           <Badge variant={space.status === 1 ? "success" : "secondary"}>
             {SPACE_STATUS_MAP[space.status] ?? "未知"}
@@ -176,11 +175,7 @@ export default function SpaceDetailPage() {
         </TabsContent>
 
         <TabsContent value="agent-runs" className="space-y-4">
-          <AgentRunsTab
-            spaceId={spaceId}
-            page={agentRunPage}
-            onPageChange={setAgentRunPage}
-          />
+          <AgentRunsTab spaceId={spaceId} page={agentRunPage} onPageChange={setAgentRunPage} />
         </TabsContent>
       </Tabs>
 

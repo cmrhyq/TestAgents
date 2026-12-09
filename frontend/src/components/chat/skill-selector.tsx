@@ -49,9 +49,7 @@ export function SkillSelector({ spaceId, selected, onToggle, disabled }: SkillSe
       </DropdownMenuTrigger>
 
       <DropdownMenuContent align="start" className="w-72 shadow-popover">
-        <DropdownMenuLabel className="annotation text-muted-foreground">
-          SKILLS · 注入 system prompt
-        </DropdownMenuLabel>
+        <DropdownMenuLabel className="annotation text-muted-foreground">SKILLS</DropdownMenuLabel>
         <DropdownMenuSeparator />
 
         {skills.length === 0 ? (

@@ -13,7 +13,7 @@
 | 令牌 | 浅色 | 深色 | 用途 |
 |---|---|---|---|
 | `background` | `#ffffff` | `#1a1a1a` | 页面画布 |
-| `sidebar` | `#f7f7f7` | `#1f1f1f` | 侧边栏 |
+| `sidebar` | `#f7f7f7` | `#161616` | 侧边栏 |
 | `card` / `popover` / `input` | `#ffffff` | `#242424` | 卡片、浮层、输入框 |
 | `secondary` | `#f2f2f2` | `#292929` | 次要按钮底 |
 | `muted` | `#f2f2f2` | `#242424` | 表头、分段控件槽、代码块底 |
@@ -36,7 +36,7 @@
 
 | 语义 | 浅色 | 深色 | 用于 |
 |---|---|---|---|
-| `success` | `#0b8a4d` | `#3ecf8e` | 通过、2xx、启用 |
+| `success` | `#06703c` | `#3ecf8e` | 通过、2xx、启用 |
 | `warning` | `#9a6700` | `#e6b84d` | 跳过、无响应、延迟偏高 |
 | `destructive` | `#c9302f` | `#f07178` | 失败、删除 |
 | `info` | `#2563eb` | `#6baaf8` | 运行中、信息 |
@@ -45,7 +45,7 @@
 
 | 方法 | 浅色 | 深色 |
 |---|---|---|
-| `GET` | `#0b8a4d` | `#3ecf8e` |
+| `GET` | `#06703c` | `#3ecf8e` |
 | `POST` | `#2563eb` | `#6baaf8` |
 | `PUT` | `#9a6700` | `#e6b84d` |
 | `DELETE` | `#c9302f` | `#f07178` |
@@ -57,6 +57,8 @@
 
 ```css
 --color-surface-success: color-mix(in srgb, var(--success) 12%, transparent);
+--color-surface-warning: color-mix(in srgb, var(--warning) 12%, transparent);
+--color-surface-destructive: color-mix(in srgb, var(--destructive) 12%, transparent);
 --color-surface-accent-strong: color-mix(in srgb, var(--accent) 18%, transparent);
 ```
 
@@ -82,7 +84,7 @@
 - 页面与业务组件不写 hex，不写 Tailwind 默认调色板。
 - 主按钮用单色实心，不用彩色。彩色只给状态、链接、focus。
 - 不用渐变、霓虹描边、紫蓝配色。
-- 浅色阴影不透明度 ≤8%，且只给浮层。
+- 浅色阴影不透明度 ≤12%，且只给浮层（对话框最高 12%，卡片不加阴影）。
 - hover 用 `bg-hover`，不用 `bg-accent`。
 
 ---
@@ -103,7 +105,7 @@
 
 | 场景 | 写法 |
 |---|---|
-| 页面标题 | `text-[20px] font-semibold leading-7 tracking-[-0.01em]` |
+| 页面标题 | `text-[22px] font-semibold leading-8 tracking-[-0.01em]` |
 | 区块标题 | `text-[14px] font-semibold leading-5` |
 | 正文、按钮、输入、表格 | `text-[13px] leading-5` |
 | 说明、表头、状态徽章 | `text-[12px] leading-4`（行内用 `leading-5`） |
@@ -111,7 +113,8 @@
 | 详情页读数 | `text-[24px] font-semibold leading-8 tracking-[-0.02em]` |
 | 等宽数据 | `font-mono text-[11px]` 或 `text-[12px]` |
 
-字距负值只给 20px 以上标题与 24px 读数。需要纵向对齐的数字一律 `tabular-nums`。
+`body` 基础字号为 14px / 22px；业务组件内的正文、按钮、输入与表格单元格统一用 13px。
+字距负值只给 22px 以上标题与 24px 读数。需要纵向对齐的数字一律 `tabular-nums`。
 
 ---
 
@@ -146,7 +149,7 @@
 | 场景 | 值 |
 |---|---|
 | 页面内容区 | `px-5 py-6`，≥lg `px-8 py-8` |
-| 区块之间 | `gap-4` |
+| 区块之间 | `gap-4`（仪表盘主栅格用 `gap-5`） |
 | 卡片内边距 | `p-4` |
 | 单元格 | `px-3 py-2.5` |
 | 表头单元格 | `px-3 py-2` |
@@ -186,9 +189,9 @@
 
 导航项 `h-8 rounded-md px-2.5 text-[13px]`，激活 `bg-selected font-medium text-foreground`，激活态图标 `text-accent`。不用左边色条，不用实色底。
 
-顶栏只有面包屑 `TestAgents / 当前页`，不设全局搜索、通知、头像。
+顶栏只有面包屑 `工作台 / 当前页`，不设全局搜索、通知、头像；侧栏收起时左侧额外提供展开按钮。
 
-**页头**统一用 `PageHeader`：标题 20px 半粗，`annotation` 为标题上方一行 12px 灰字，`meta` 跟在标题右侧（状态徽章），`description` 13px 最宽 3xl，`actions` 靠右。
+**页头**统一用 `PageHeader`：标题 22px 半粗，`meta` 跟在标题右侧（状态徽章 / 报告结论），`description` 13px 最宽 3xl，`actions` 靠右。当前组件不提供标题上方的 `annotation` 槽位。
 
 ---
 
@@ -206,13 +209,13 @@
 | `DataTable` | `rounded-lg border bg-card`；表头 `bg-muted` 12px 灰；单元格 `px-3 py-2.5` 13px；行分隔 `border-subtle`，hover `bg-hover` |
 | `Readout` | 标签 12px 灰 + 数值 24px 半粗 `tabular-nums`；`tone` 取 `default` / `accent` / `success` / `warning` / `danger`，无成败语义的指标用 `accent`，且只给读数带首列 |
 | `ReadoutBand` | `grid-cols-2`，`sm` 三列，`lg` 六列 + `divide-x divide-border-subtle` |
-| `PassRateBar` | 20×6 圆角条，槽 `bg-surface-accent-strong`；填充 ≥80% 绿，≥50% 琥珀，其余红；总数 0 显示 `—` |
+| `PassRateBar` | 80×6 圆角条（`w-20 h-1.5`），槽 `bg-surface-accent-strong`；填充 ≥80% 绿，≥50% 琥珀，其余红；总数 0 显示 `—` |
 | `ToolCallCard` | `rounded-md border-subtle bg-card`；默认折叠；参数 `pre max-h-40`，结果 `max-h-60` |
 | `Composer` | `rounded-xl border bg-card p-2.5`，`focus-within:border-accent/50` + `shadow-input`；发送按钮 32×32 |
 | `Dialog` | 遮罩 `bg-black/30 backdrop-blur-[2px]`（深色 `/55`），面板 `rounded-xl border bg-card p-5 shadow-dialog` |
 | `DropdownMenu` | `rounded-lg border bg-popover p-1 shadow-popover`；项 `rounded-md px-2 py-1.5 text-[13px]`，hover `bg-hover`，图标统一灰 |
 | `Tooltip` | `bg-primary px-2 py-1 rounded-md text-[12px] max-w-xs` |
-| `ModeSelector` | 容器 `h-6 rounded bg-muted`，激活项 `bg-card shadow-xs` |
+| `ModeSelector` | 容器 `h-6 rounded-md bg-muted p-0.5`，激活项 `bg-card shadow-xs` |
 | `DownloadReportButton` | 页头 `outline sm` 带文案，表格行 `ghost icon-sm` 只留图标；导出中显示 `Loader2` + `导出中 3/18`，行内按钮须拦 `click` 与 `keydown` 冒泡 |
 
 ### 组件规则
@@ -242,7 +245,7 @@
 | `/spaces` | 页头 + 筛选行（搜索 320px、状态下拉、右侧创建）+ `DataTable` |
 | `/spaces/:id` | 页头（空间名 + 状态 + 描述 + 开始对话）+ 7 个页签：概览 / 会话 / 接口 / 环境 / 记忆 / 知识库 / 执行记录 |
 | `/spaces/:spaceId/chat` | 顶部空间栏 + 消息流 `max-w-3xl` 居中 + 底部 Composer |
-| `/reports` | 页头 + 筛选行（空间、状态、右侧口径说明）+ `DataTable`，一行一次执行，展示状态、结论、环境、请求数、接口数、2xx/非 2xx、异常、成功率、平均耗时、最后请求；整行点击进详情，行尾图标可单独导出 |
+| `/reports` | 页头 + 筛选行（空间、状态）+ `DataTable`，一行一次执行，展示标题、状态、结论、环境、请求数、接口数、2xx/非 2xx、异常、成功率、平均耗时、最后请求；整行点击进详情，行尾图标可单独导出 |
 | `/reports/:runId` | 页头（报告结论、状态、空间/环境、模型、模式、最近请求，含「下载报告」）+ 两行 `ReadoutBand`（请求/2xx/失败/异常/成功率/断言通过率；覆盖接口/已关联未关联/P95/平均响应/响应总大小/被拦截）+ 接口分布表 + 逐条请求表（接口名称、用例、状态、结果、断言、耗时、响应大小、时间、错误），支持只看失败/异常与关键字筛选；点行才拉正文 |
 | `/runs/:id` | 页头 + `ReadoutBand` 6 格 + 工具调用留痕表，可选「加载全部正文」 |
 | `/skills` | 页头 + 导入 / 刷新 + 技能卡片列表 + 详情侧栏 |
@@ -269,11 +272,13 @@
 
 ## 九、文案口径
 
-- 成功率 = HTTP 2xx / 总请求数，不用 `ok` 字段。`ok` 是所有工具共用的「工具是否正常返回」标志。
+- 报告页成功率 = HTTP 2xx / 总请求数，不用 `ok` 字段。`ok` 是所有工具共用的「工具是否正常返回」标志。
+- 仪表盘顶部「近期成功率」当前取最近 8 次执行，按 `ok_count / tool_call_count` 加权；
+  右侧最近执行行内也是工具调用成功率。它们和报告页的 HTTP 2xx 成功率不是同一指标，页面必须写清口径。
 - 异常 = 没拿到状态码的调用（网络错误 / 参数不合法）；生产环境拦截单独显示「已拦截」。
 - 断言通过率 = `assertion_passed / assertion_total`，与 HTTP 成功率分开展示；未设置断言显示「未设置」。
 - 接口名称 = 执行时接口快照；未关联接口不显示猜测名称，也不按 URL 反查。
-- 仪表盘「近期成功率」取最近 8 次执行按调用次数加权，卡片底下必须写这句。
+- 仪表盘「近期成功率」取最近 8 次执行按工具调用次数加权；卡片底下必须写这句。
 - 按钮与菜单用中文。保留英文的只有 `RUN` 列头、`Agent`、`Tokens`、HTTP 方法名、代码与 URL。
 
 ---
@@ -302,6 +307,7 @@
 
 | 日期 | 说明 |
 |---|---|
+| 2026-12-09 | v3.3：同步报告详情（结论、接口分布、断言、接口快照与筛选）、列表新列、页头 22px、顶栏文案、当前色板与阴影口径 |
 | 2026-11-20 | v3.2：报告导出入口（页头 + 列表行尾），导出文件固定浅色、按 HTTP 状态判成败 |
 | 2026-11-20 | v3.1：浅蓝作为调和色，落在交互态、强调元素、数据与标签三处；画布与卡片保持中性 |
 | 2026-11-20 | v3.0：改为浅色 / 深色双主题令牌体系；单色主行动按钮；圆角 4/6/8/12；补尺寸、间距、组件与页面骨架规范 |
