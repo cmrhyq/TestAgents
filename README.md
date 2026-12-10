@@ -1,7 +1,7 @@
 <div align="center">
 
 <p align="center">
-  <span style="font-size: 2em; font-weight: bold; vertical-align: middle;">LLMTestAgent</span>
+  <span style="font-size: 2em; font-weight: bold; vertical-align: middle;">TestAgents</span>
 </p>
 
 ![Python](https://img.shields.io/badge/Python-3.10+-blue.svg)
@@ -43,7 +43,7 @@ Talk to your APIs in natural language. The agent picks its own tools — under a
 ## Project Structure (Monorepo)
 
 ```
-LLMTestAgent/
+TestAgents/
 ├── backend/          # Python backend (FastAPI + ReAct agent runtime)
 │   ├── src/          # Source code
 │   ├── skills/       # Builtin SKILL.md folders
@@ -94,8 +94,8 @@ See [Architecture.md](doc/design/Architecture.md) and [SystemFlowchart.md](doc/d
 ### 1. Clone and Install
 
 ```bash
-git clone https://github.com/cmrhyq/LLMTestAgent.git
-cd LLMTestAgent
+git clone https://github.com/cmrhyq/TestAgents.git
+cd TestAgents
 
 # Backend
 cd backend
@@ -155,7 +155,7 @@ npm run dev
 ## Project Structure
 
 ```text
-LLMTestAgent/
+TestAgents/
 ├── backend/
 │   ├── app.py                           # FastAPI entry (lifespan: config → db → migration)
 │   ├── config/config.yaml               # Application config (only source of config)

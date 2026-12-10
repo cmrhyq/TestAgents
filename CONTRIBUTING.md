@@ -19,8 +19,8 @@
 ## 开发环境配置
 
 ```bash
-git clone https://github.com/cmrhyq/LLMTestAgent.git
-cd LLMTestAgent
+git clone https://github.com/cmrhyq/TestAgents.git
+cd TestAgents
 
 # 后端依赖
 cd backend && uv sync --extra dev && cd ..
@@ -45,7 +45,7 @@ cd backend && uv run pre-commit install && cd ..
 ## 项目结构
 
 ```
-LLMTestAgent/
+TestAgents/
 ├── backend/      # Python 后端（FastAPI + 手写 ReAct 运行时）
 ├── frontend/     # React 前端（Vite + Tailwind + shadcn/ui）
 ├── doc/          # 项目文档（架构 / 数据库 / 流程图 / 设计准则）

@@ -1,6 +1,6 @@
-# LLMTestAgent Frontend
+# TestAgents Frontend
 
-LLMTestAgent 的 Web 前端，基于 React + TypeScript + Vite 构建。
+TestAgents 的 Web 前端，基于 React + TypeScript + Vite 构建。
 
 ## 技术栈
 
