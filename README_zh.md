@@ -1,7 +1,7 @@
 <div align="center">
 
 <p align="center">
-  <span style="font-size: 2em; font-weight: bold; vertical-align: middle;">LLMTestAgent</span>
+  <span style="font-size: 2em; font-weight: bold; vertical-align: middle;">TestAgents</span>
 </p>
 
 ![Python](https://img.shields.io/badge/Python-3.10+-blue.svg)
@@ -43,7 +43,7 @@
 ## 项目结构（Monorepo）
 
 ```
-LLMTestAgent/
+TestAgents/
 ├── backend/          # Python 后端（FastAPI + ReAct Agent 运行时）
 │   ├── src/          # 源码
 │   ├── skills/       # 内置 SKILL.md 目录
@@ -95,8 +95,8 @@ flowchart LR
 ### 1. 克隆并安装
 
 ```bash
-git clone https://github.com/cmrhyq/LLMTestAgent.git
-cd LLMTestAgent
+git clone https://github.com/cmrhyq/TestAgents.git
+cd TestAgents
 
 # 后端
 cd backend
@@ -156,7 +156,7 @@ npm run dev
 ## 项目结构
 
 ```text
-LLMTestAgent/
+TestAgents/
 ├── backend/
 │   ├── app.py                           # FastAPI 入口（lifespan: 配置 → 数据库 → 迁移）
 │   ├── config/config.yaml               # 应用配置（唯一配置源）

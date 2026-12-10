@@ -18,7 +18,7 @@ class TestPytestSetup:
     def test_env_is_test(self, monkeypatch):
         import os
 
-        assert os.environ.get("LLMTESTAGENT_ENV") == "test"
+        assert os.environ.get("TESTAGENTS_ENV") == "test"
 
 
 @pytest.mark.unit

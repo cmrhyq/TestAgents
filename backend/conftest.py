@@ -1,6 +1,6 @@
 """Pytest 全局配置：项目路径、临时库与测试环境标记。
 
-`_env_setup` 为 autouse，逐用例设置 `LLMTESTAGENT_ENV=test` 并重定向报告目录，
+`_env_setup` 为 autouse，逐用例设置 `TESTAGENTS_ENV=test` 并重定向报告目录，
 避免测试读写真实配置。
 """
 
@@ -59,4 +59,4 @@ def session_scope(tmp_path):
 @pytest.fixture(autouse=True)
 def _env_setup(monkeypatch):
     """将环境标记为 test，并把报告输出目录指向临时目录。"""
-    monkeypatch.setenv("LLMTESTAGENT_ENV", "test")
+    monkeypatch.setenv("TESTAGENTS_ENV", "test")

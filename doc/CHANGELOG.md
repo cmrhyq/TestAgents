@@ -1,6 +1,6 @@
 # 设计变更日志（Design Changelog）
 
-本文件记录 **LLMTestAgent 架构与产品设计** 的变更历史，面向 ADR、流程图、数据模型、API 契约等产品/技术设计文档。
+本文件记录 **TestAgents 架构与产品设计** 的变更历史，面向 ADR、流程图、数据模型、API 契约等产品/技术设计文档。
 
 > 代码与依赖发布变更见项目根目录 [`CHANGELOG.md`](../CHANGELOG.md)。
 
