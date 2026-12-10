@@ -1,5 +1,6 @@
 import { DataTable } from "@/components/shared/data-table.tsx";
 import { useAgentRuns } from "@/hooks/use-agent-runs.ts";
+import { usePagination } from "@/hooks/use-pagination.ts";
 import { buildAgentRunColumns } from "../columns";
 
 const PAGE_SIZE = 10;
@@ -8,17 +9,17 @@ const PAGE_SIZE = 10;
 export interface AgentRunsTabProps {
   /** 当前空间 id，用于查询本空间的执行记录 */
   spaceId: string | number;
-  page: number;
-  onPageChange(page: number): void;
 }
 
 /** 执行记录 tab：表格展示本空间的执行记录。 */
-export function AgentRunsTab({ spaceId, page, onPageChange }: AgentRunsTabProps) {
+export function AgentRunsTab({ spaceId }: AgentRunsTabProps) {
+  const { page, pageSize, setPage, setPageSize } = usePagination({ initialPageSize: PAGE_SIZE });
+
   // 查询放在 tab 内：切到本 tab（组件挂载）时才拉取执行记录
   const { data, isLoading, isError, refetch } = useAgentRuns({
     space_id: spaceId,
     page,
-    page_size: PAGE_SIZE,
+    page_size: pageSize,
   });
 
   return (
@@ -31,9 +32,10 @@ export function AgentRunsTab({ spaceId, page, onPageChange }: AgentRunsTabProps)
       emptyText="该空间暂无执行记录。"
       pagination={{
         page,
-        pageSize: PAGE_SIZE,
+        pageSize,
         total: data?.total ?? 0,
-        onChange: onPageChange,
+        onChange: setPage,
+        onPageSizeChange: setPageSize,
       }}
     />
   );

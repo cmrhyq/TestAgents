@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FolderInput, Loader2, Plus, Search, Tag, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button.tsx";
@@ -12,8 +12,9 @@ import {
 import { DataTable } from "@/components/shared/data-table.tsx";
 import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog.tsx";
 import { useParseOpenAPI } from "@/hooks/use-workflows.ts";
-import { useEndpointTags, useEndpoints } from "@/hooks/use-endpoints.ts";
+import { useEndpointTags, useEndpoints, useDeleteEndpoint } from "@/hooks/use-endpoints.ts";
 import { useDebouncedValue } from "@/hooks/use-debounced-value.ts";
+import { usePagination } from "@/hooks/use-pagination.ts";
 import { toTagsParam } from "@/lib/endpoint-tags.ts";
 import { buildEndpointColumns } from "../columns";
 import type { Endpoint } from "@/lib/types.ts";
@@ -33,11 +34,8 @@ export interface EndpointsTabProps {
   /** 多标签匹配方式：any 命中任一，all 需全部命中 */
   tagsMode: "any" | "all";
   onTagsModeChange(mode: "any" | "all"): void;
-  page: number;
-  onPageChange(page: number): void;
   onAdd(): void;
   onEdit(endpoint: Endpoint): void;
-  onDelete(endpoint: Endpoint): void;
 }
 
 /** 接口 tab：搜索、标签筛选、OpenAPI 导入与增删改接口。 */
@@ -49,13 +47,12 @@ export function EndpointsTab({
   onSelectedTagsChange,
   tagsMode,
   onTagsModeChange,
-  page,
-  onPageChange,
   onAdd,
   onEdit,
-  onDelete,
 }: EndpointsTabProps) {
   const [deleteTarget, setDeleteTarget] = useState<Endpoint | null>(null);
+  const { page, pageSize, setPage, setPageSize } = usePagination({ initialPageSize: PAGE_SIZE });
+  const deleteEndpoint = useDeleteEndpoint();
 
   // 查询放在 tab 内：只有切到本 tab（组件挂载）时才发请求，避免进详情页就并发拉取
   const debouncedKeyword = useDebouncedValue(keyword, 300);
@@ -70,8 +67,15 @@ export function EndpointsTab({
     tags: toTagsParam(selectedTags),
     tags_mode: tagsMode,
     page,
-    page_size: PAGE_SIZE,
+    page_size: pageSize,
   });
+
+  // 筛选条件变化回到第 1 页。用未防抖的关键字作触发源：若等防抖后再重置，
+  // 会先用「新关键字 + 旧页码」发一次请求，再被拉回第 1 页重发
+  const tagsKey = selectedTags.join(",");
+  useEffect(() => {
+    setPage(1);
+  }, [keyword, tagsKey, tagsMode, setPage]);
   const { data: tagOptions = [] } = useEndpointTags(spaceId);
 
   // 雪花 ID 超出 JS 安全整数范围，必须以 string 透传，禁止 Number() 转换以免丢精度
@@ -232,9 +236,10 @@ export function EndpointsTab({
         emptyText="该空间暂无接口。"
         pagination={{
           page,
-          pageSize: PAGE_SIZE,
+          pageSize,
           total: endpointsData?.total ?? 0,
-          onChange: onPageChange,
+          onChange: setPage,
+          onPageSizeChange: setPageSize,
         }}
       />
 
@@ -245,8 +250,14 @@ export function EndpointsTab({
         }}
         onConfirm={() => {
           if (deleteTarget) {
-            onDelete(deleteTarget);
-            setDeleteTarget(null);
+            const isLastRowOnPage = (endpointsData?.items.length ?? 0) === 1;
+            deleteEndpoint.mutate(deleteTarget.id, {
+              onSuccess: () => {
+                // 删掉当前页唯一一条后页码会越界，先回退一页，避免停在空页上
+                if (isLastRowOnPage && page > 1) setPage(page - 1);
+                setDeleteTarget(null);
+              },
+            });
           }
         }}
         title="删除接口"

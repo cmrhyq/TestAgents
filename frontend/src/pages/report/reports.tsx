@@ -4,6 +4,7 @@ import { ChevronRight } from "lucide-react";
 
 import { useReports } from "@/hooks/use-reports.ts";
 import { useSpaces } from "@/hooks/use-spaces.ts";
+import { usePagination } from "@/hooks/use-pagination.ts";
 import { DataTable } from "@/components/shared/data-table.tsx";
 import { DownloadReportButton } from "@/components/report/download-report-button.tsx";
 import { PageHeader } from "@/components/layout/page-header.tsx";
@@ -24,6 +25,9 @@ import { cn } from "@/lib/utils";
 type ReportRow = Report & Record<string, unknown>;
 
 const ALL = "__all__";
+
+/** 报告行数多，默认每页 20 条 */
+const PAGE_SIZE = 20;
 
 const STATUS_OPTIONS = [
   { value: "completed", label: "已完成" },
@@ -186,10 +190,9 @@ const columns: Column<ReportRow>[] = [
 /** 报告列表页：一行一次执行，点击进入逐条请求详情。 */
 export default function ReportsPage() {
   const navigate = useNavigate();
-  const [page, setPage] = useState(1);
+  const { page, pageSize, setPage, setPageSize } = usePagination({ initialPageSize: PAGE_SIZE });
   const [spaceId, setSpaceId] = useState<string>(ALL);
   const [status, setStatus] = useState<string>(ALL);
-  const pageSize = 20;
 
   const { data: spacesData } = useSpaces({ page: 1, page_size: 100 });
 
@@ -200,7 +203,7 @@ export default function ReportsPage() {
       page,
       page_size: pageSize,
     }),
-    [spaceId, status, page]
+    [spaceId, status, page, pageSize]
   );
 
   const { data, isLoading, isError, refetch } = useReports(params);
@@ -268,16 +271,13 @@ export default function ReportsPage() {
         onRetry={() => refetch()}
         emptyText="暂无报告：还没有执行发过 HTTP 请求"
         onRowClick={(row) => navigate(`/reports/${String(row.run_id)}`)}
-        pagination={
-          data
-            ? {
-                page,
-                pageSize,
-                total: data.total,
-                onChange: setPage,
-              }
-            : undefined
-        }
+        pagination={{
+          page,
+          pageSize,
+          total: data?.total ?? 0,
+          onChange: setPage,
+          onPageSizeChange: setPageSize,
+        }}
       />
     </div>
   );

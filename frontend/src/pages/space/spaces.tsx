@@ -14,6 +14,7 @@ import {
 import { useSpaces, useDeleteSpace } from "@/hooks/use-spaces.ts";
 import { useDebouncedValue } from "@/hooks/use-debounced-value.ts";
 import { useDocumentTitle } from "@/hooks/use-document-title.ts";
+import { usePagination } from "@/hooks/use-pagination.ts";
 import { Button } from "@/components/ui/button.tsx";
 import { Input } from "@/components/ui/input.tsx";
 import { DataTable } from "@/components/shared/data-table.tsx";
@@ -79,7 +80,7 @@ function SpaceActions({ space, onEdit, onDelete }: SpaceActionsProps) {
 
 /** 空间列表页：搜索、状态筛选、创建与删除。 */
 export default function SpacesPage() {
-  const [page, setPage] = useState(1);
+  const { page, pageSize, setPage, setPageSize } = usePagination({ initialPageSize: PAGE_SIZE });
   const [keyword, setKeyword] = useState("");
   const debouncedKeyword = useDebouncedValue(keyword, 300);
   const [status, setStatus] = useState<number | undefined>(undefined);
@@ -111,7 +112,7 @@ export default function SpacesPage() {
     keyword: debouncedKeyword || undefined,
     status,
     page,
-    page_size: PAGE_SIZE,
+    page_size: pageSize,
   });
 
   const statusLabel = useMemo(
@@ -278,9 +279,10 @@ export default function SpacesPage() {
         }
         pagination={{
           page,
-          pageSize: PAGE_SIZE,
+          pageSize,
           total: spacesData?.total ?? 0,
           onChange: setPage,
+          onPageSizeChange: setPageSize,
         }}
       />
 
@@ -293,8 +295,14 @@ export default function SpacesPage() {
         }}
         onConfirm={() => {
           if (deleteTarget) {
-            deleteSpace.mutate(deleteTarget.id);
-            setDeleteTarget(null);
+            const isLastRowOnPage = (spacesData?.items.length ?? 0) === 1;
+            deleteSpace.mutate(deleteTarget.id, {
+              onSuccess: () => {
+                // 删掉当前页唯一一条后页码会越界，先回退一页，避免停在空页上
+                if (isLastRowOnPage && page > 1) setPage(page - 1);
+                setDeleteTarget(null);
+              },
+            });
           }
         }}
         title="删除空间"
