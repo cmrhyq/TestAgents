@@ -3,7 +3,6 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import { Sparkles } from "lucide-react";
 
 import { useSpace } from "@/hooks/use-spaces.ts";
-import { useDeleteEndpoint } from "@/hooks/use-endpoints.ts";
 import { useDeleteEnvironment } from "@/hooks/use-environments.ts";
 import { useDocumentTitle } from "@/hooks/use-document-title.ts";
 import { Button } from "@/components/ui/button.tsx";
@@ -43,27 +42,22 @@ export default function SpaceDetailPage() {
 
   useDocumentTitle(spaceLoading ? "空间详情" : (space?.name ?? "空间详情"));
 
-  const [endpointPage, setEndpointPage] = useState(1);
-  const [agentRunPage, setAgentRunPage] = useState(1);
   const [endpointKeyword, setEndpointKeyword] = useState("");
   const [endpointTags, setEndpointTags] = useState<string[]>([]);
   const [endpointTagsMode, setEndpointTagsMode] = useState<"any" | "all">("any");
 
-  // 筛选条件变化时回到第 1 页。放在事件回调里而不是 effect 中，避免级联渲染
+  // 筛选条件变化时回到第 1 页由 EndpointsTab 内部的 effect 负责（要跟随防抖后的关键字），
+  // 这里只持有筛选值本身
   const handleKeywordChange = (value: string) => {
     setEndpointKeyword(value);
-    setEndpointPage(1);
   };
   const handleTagsChange = (tags: string[]) => {
     setEndpointTags(tags);
-    setEndpointPage(1);
   };
   const handleTagsModeChange = (mode: "any" | "all") => {
     setEndpointTagsMode(mode);
-    setEndpointPage(1);
   };
 
-  const deleteEndpoint = useDeleteEndpoint();
   const deleteEnvironment = useDeleteEnvironment();
 
   const [endpointDialogOpen, setEndpointDialogOpen] = useState(false);
@@ -137,8 +131,6 @@ export default function SpaceDetailPage() {
             onSelectedTagsChange={handleTagsChange}
             tagsMode={endpointTagsMode}
             onTagsModeChange={handleTagsModeChange}
-            page={endpointPage}
-            onPageChange={setEndpointPage}
             onAdd={() => {
               setEditingEndpoint(null);
               setEndpointDialogOpen(true);
@@ -147,7 +139,6 @@ export default function SpaceDetailPage() {
               setEditingEndpoint(endpoint);
               setEndpointDialogOpen(true);
             }}
-            onDelete={(endpoint) => deleteEndpoint.mutate(endpoint.id)}
           />
         </TabsContent>
 
@@ -175,7 +166,7 @@ export default function SpaceDetailPage() {
         </TabsContent>
 
         <TabsContent value="agent-runs" className="space-y-4">
-          <AgentRunsTab spaceId={spaceId} page={agentRunPage} onPageChange={setAgentRunPage} />
+          <AgentRunsTab spaceId={spaceId} />
         </TabsContent>
       </Tabs>
 

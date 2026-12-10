@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Pagination } from "@/components/shared/pagination.tsx";
 
 /** 表格列定义。 */
 export interface Column<T> {
@@ -17,6 +18,8 @@ interface PaginationConfig {
   pageSize: number;
   total: number;
   onChange: (page: number) => void;
+  /** 传了才渲染每页条数选择器 */
+  onPageSizeChange?: (pageSize: number) => void;
 }
 
 interface DataTableProps<T extends object> {
@@ -68,10 +71,6 @@ export function DataTable<T extends object>({
   pagination,
   onRowClick,
 }: DataTableProps<T>) {
-  const totalPages = pagination
-    ? Math.max(1, Math.ceil(pagination.total / pagination.pageSize))
-    : 1;
-
   const SKELETON_ROWS = 6;
 
   return (
@@ -173,30 +172,14 @@ export function DataTable<T extends object>({
         </table>
       </div>
 
-      {pagination && totalPages > 1 && (
-        <div className="flex items-center justify-between border-t border-border px-3 py-2">
-          <span className="text-[12px] leading-5 text-muted-foreground">
-            第 {pagination.page} / {totalPages} 页 · 共 {pagination.total} 条
-          </span>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              disabled={pagination.page <= 1}
-              onClick={() => pagination.onChange(pagination.page - 1)}
-              className={pageButtonClass}
-            >
-              上一页
-            </button>
-            <button
-              type="button"
-              disabled={pagination.page >= totalPages}
-              onClick={() => pagination.onChange(pagination.page + 1)}
-              className={pageButtonClass}
-            >
-              下一页
-            </button>
-          </div>
-        </div>
+      {pagination && pagination.total > 0 && (
+        <Pagination
+          page={pagination.page}
+          pageSize={pagination.pageSize}
+          total={pagination.total}
+          onChange={pagination.onChange}
+          onPageSizeChange={pagination.onPageSizeChange}
+        />
       )}
     </div>
   );
