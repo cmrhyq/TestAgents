@@ -11,15 +11,14 @@ from typing import Protocol
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
+from agent.prompt.agent import AGENT_TITLE_PROMPT, AGENT_TITLE_USER_PROMPT
 from src.core.config import TitleConfig
 from src.core.llm.attribution import LLMAttribution
 from src.core.llm.llm_service import LLMService
 from src.data.constant.conversation import (
     TITLE_MAX_TOKENS,
     TITLE_PROMPT_INSTRUCTION_MAX_CHARS,
-    TITLE_SYSTEM_PROMPT,
     TITLE_TEMPERATURE,
-    TITLE_USER_PROMPT,
 )
 from src.utils.text import sanitize_title
 
@@ -104,9 +103,9 @@ def _build_messages(context: TitleContext, max_chars: int) -> list[BaseMessage]:
     """组装标题生成的 system / user 消息。"""
     instruction = " ".join(context.instruction.split())[:TITLE_PROMPT_INSTRUCTION_MAX_CHARS]
     return [
-        SystemMessage(content=TITLE_SYSTEM_PROMPT.format(max_chars=max_chars)),
+        SystemMessage(content=AGENT_TITLE_PROMPT.format(max_chars=max_chars)),
         HumanMessage(
-            content=TITLE_USER_PROMPT.format(
+            content=AGENT_TITLE_USER_PROMPT.format(
                 space_name=context.space_name or "未指定",
                 mode=context.mode,
                 instruction=instruction,

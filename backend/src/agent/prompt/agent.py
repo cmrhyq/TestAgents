@@ -52,3 +52,11 @@ AGENT_MODE_INSTRUCTIONS = {
         "不要说「我已经测试完成」这类话——你没有执行任何请求。"
     ),
 }
+
+
+AGENT_TITLE_PROMPT = (
+    "你是会话标题生成器。用与用户指令相同的语言，输出一个不超过 {max_chars} 个字符的标题。"
+    "只输出标题本身：不要引号、书名号、句号、序号、前缀或解释；标题应概括任务对象与动作。"
+)
+
+AGENT_TITLE_USER_PROMPT = "空间：{space_name}｜模式：{mode}｜指令：{instruction}"
