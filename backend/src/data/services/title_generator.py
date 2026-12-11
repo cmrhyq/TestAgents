@@ -11,7 +11,7 @@ from typing import Protocol
 
 from langchain_core.messages import BaseMessage, HumanMessage, SystemMessage
 
-from agent.prompt.agent import AGENT_TITLE_PROMPT, AGENT_TITLE_USER_PROMPT
+from src.agent.prompt.agent import AGENT_TITLE_PROMPT, AGENT_TITLE_USER_PROMPT
 from src.core.config import TitleConfig
 from src.core.llm.attribution import LLMAttribution
 from src.core.llm.llm_service import LLMService
