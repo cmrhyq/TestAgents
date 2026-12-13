@@ -66,7 +66,7 @@ class ReportResponse(ReportStat):
     """报告列表项：一个 ``run_id`` 一行。"""
 
     run_id: int = Field(..., description="执行记录 ID（报告以 run 为单位）")
-    title: str = Field(default="", description="执行标题")
+    title: str = Field(default="", description="报告标题：空间 · 接口摘要 · 时间，收尾时派生")
     status: str = Field(default="", description="执行状态: running/completed/failed/cancelled")
     mode: str = Field(default="", description="工作模式: agent/ask/plan")
     space_id: int | None = Field(default=None, description="所属空间 ID")

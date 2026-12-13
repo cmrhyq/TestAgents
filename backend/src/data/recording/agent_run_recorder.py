@@ -114,6 +114,13 @@ class AgentRunRecorder:
         self._finished = False
         self._lock = threading.Lock()
 
+        # 标题派生用的事实：收尾时拼一次，不额外查库
+        self._space_name = ""
+        self._started_at = ""
+        # 有序去重（dict 保序当集合用）：首个接口名决定标题的摘要段
+        self._endpoint_names: dict[str, None] = {}
+        self._http_calls = 0
+
     # 本轮开始
     def start(
         self,
@@ -123,6 +130,7 @@ class AgentRunRecorder:
         conversation_id: int | None = None,
         mode: str = "agent",
         title: str = "",
+        space_name: str = "",
         trigger_type: str = "chat",
     ) -> int | None:
         """创建状态为 ``running`` 的执行记录。
@@ -136,7 +144,8 @@ class AgentRunRecorder:
             environment_id: 环境主键
             conversation_id: 会话主键，0 或空归一为 None
             mode: 工作模式
-            title: 记录标题，超长截断
+            title: 运行中的标题，取指令摘要；收尾时会被派生标题覆盖
+            space_name: 空间名，供 ``finish`` 派生标题，不落库
             trigger_type: 触发来源
 
         Returns:
@@ -171,6 +180,8 @@ class AgentRunRecorder:
 
         self.run_id = run_id
         self._started = perf_counter()
+        self._space_name = space_name or ""
+        self._started_at = now
         logger.debug("Agent 执行记录已创建", run_id=run_id, space_id=space_id)
         return run_id
 
@@ -240,15 +251,24 @@ class AgentRunRecorder:
                     self._ok += 1
                 else:
                     self._errors += 1
+                # HTTP 调用顺带累积标题事实：接口名优先，无接口身份时用「方法 路径」
+                if http_fields:
+                    self._http_calls += 1
+                    label = http_fields.get("endpoint_name") or _endpoint_label(http_fields)
+                    if label:
+                        self._endpoint_names.setdefault(label, None)
         except Exception as exc:
             logger.warning("工具调用留痕写入失败 tool=%s: %s", name, exc)
 
     # 本轮终态
     def finish(self, *, status: str, error_message: str = "") -> None:
-        """写入终态、统计值与 LLM 成本汇总，幂等。
+        """写入终态、统计值、派生标题与 LLM 成本汇总，幂等。
 
         正常路径与 ``finally`` 各调一次也只写一次。成本与 token 由 ``llm_log``
         的子查询聚合，需在调用前已完成用量落库。
+
+        ``title`` 在此被派生标题覆盖：运行中它是指令摘要，收尾后是「空间 · 接口 · 时间」，
+        报告页与执行记录页共用这一个字段。
 
         副作用：写库并提交；失败只记日志，不抛异常。
 
@@ -267,14 +287,27 @@ class AgentRunRecorder:
             ok = self._ok
             errors = self._errors
             avg = round(self._duration_sum / calls, 2) if calls else 0.0
+            endpoint_names = list(self._endpoint_names)
+            http_calls = self._http_calls
         rate = round(ok / calls * 100, 2) if calls else 0.0
+
+        # 收尾即写派生标题：运行中的指令摘要到此结束，执行记录与测试报告共用同一个
+        # title，两处口径不会再分叉。局部导入避开 services 包与 recording 包的循环依赖。
+        from src.data.services.run_title import derive_run_title
+
+        title = derive_run_title(
+            space_name=self._space_name,
+            endpoint_names=endpoint_names,
+            http_count=http_calls,
+            started_at=self._started_at,
+        )
 
         try:
             with self._scope() as session:
                 session.execute(
                     text(
                         "UPDATE agent_run SET "
-                        "status=:status, finished_at=:fin, duration_ms=:dur, "
+                        "status=:status, finished_at=:fin, duration_ms=:dur, title=:title, "
                         "tool_call_count=:calls, ok_count=:ok, error_count=:errors, "
                         "success_rate=:rate, avg_response_time=:avg, "
                         "error_message=:err, updated_at=:now, "
@@ -288,6 +321,7 @@ class AgentRunRecorder:
                         "fin": now,
                         "now": now,
                         "dur": duration_ms,
+                        "title": _clip(title, MAX_TITLE_CHARS, chars=True),
                         "calls": calls,
                         "ok": ok,
                         "errors": errors,
@@ -416,6 +450,24 @@ def _extract_http(name: str, args: dict[str, Any], outcome: ToolOutcome) -> dict
         "assertion_passed": passed,
         "assertions_json": _as_json_array(details, MAX_ARGS_BYTES),
     }
+
+
+def _endpoint_label(http_fields: dict[str, Any]) -> str:
+    """接口身份缺失时，用「方法 路径」作为标题里的接口标签。
+
+    路径比完整 URL 短且不含域名与环境差异，更适合进标题。
+
+    Args:
+        http_fields: ``_extract_http`` 的产物
+
+    Returns:
+        ``GET /api/v1/balance`` 形式的标签；无路径时返回空串
+    """
+    method = str(http_fields.get("http_method") or "").strip()
+    path = str(http_fields.get("endpoint_path") or "").strip()
+    if not path:
+        return ""
+    return f"{method} {path}".strip()
 
 
 def _mask_headers(raw: Any) -> str | None:

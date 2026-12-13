@@ -10,7 +10,7 @@ class AgentRunResponse(BaseModel):
     space_id: int | None = Field(default=None, description="所属空间 ID")
     environment_id: int | None = Field(default=None, description="关联环境 ID")
     conversation_id: int | None = Field(default=None, description="关联会话 ID")
-    title: str = Field(default="", description="执行标题，取指令摘要")
+    title: str = Field(default="", description="执行标题：运行中为指令摘要，收尾后为派生标题")
     mode: str = Field(default="agent", description="工作模式：agent/ask/plan")
     trigger_type: str = Field(default="chat", description="触发类型：chat/manual/scheduled/ci")
     status: str = Field(..., description="状态：running/completed/failed/cancelled")
