@@ -14,7 +14,7 @@ import { EndpointTagList } from "@/components/shared/endpoint-tag-list.tsx";
 import { PassRateBar } from "@/components/shared/pass-rate-bar.tsx";
 import type { Column } from "@/components/shared/data-table.tsx";
 import type { AgentRun, Endpoint } from "@/lib/types.ts";
-import { formatDate, formatDurationMs } from "@/lib/format";
+import { formatDate, formatDurationMs, formatRunTitle } from "@/lib/format";
 
 /** 接口表格行的编辑与删除回调。 */
 export interface EndpointRowHandlers {
@@ -106,7 +106,7 @@ export function buildAgentRunColumns(): Column<AgentRun>[] {
       header: "执行标题",
       render: (_, row) => (
         <Link to={`/runs/${row.id}`} className="font-medium text-accent hover:text-accent/80">
-          {row.title || `执行 ${row.id}`}
+          {formatRunTitle(row.title)}
         </Link>
       ),
     },

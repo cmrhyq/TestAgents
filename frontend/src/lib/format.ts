@@ -40,6 +40,16 @@ export function formatIsoDate(value: string | null | undefined): string {
   return `${year}-${month}-${day}`;
 }
 
+/**
+ * 执行 / 报告的展示标题。
+ *
+ * 标题由后端在收尾时生成（空间 · 测了什么 · 时间），前端不做二次拼接；
+ * 缺失时给中性占位，**绝不回退到内部 ID**——ID 是后端逻辑的一环，不是展示字段。
+ */
+export function formatRunTitle(title: string | null | undefined): string {
+  return (title ?? "").trim() || "未命名执行";
+}
+
 /** 把字节数格式化为带单位的字符串（B / KB / MB）。 */
 export function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;

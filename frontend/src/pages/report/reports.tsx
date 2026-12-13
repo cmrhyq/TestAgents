@@ -19,7 +19,7 @@ import {
 } from "@/components/ui/select.tsx";
 import type { Column } from "@/components/shared/data-table.tsx";
 import type { Report } from "@/lib/types.ts";
-import { formatDurationMs, formatRelativeTime } from "@/lib/format";
+import { formatDurationMs, formatRelativeTime, formatRunTitle } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 type ReportRow = Report & Record<string, unknown>;
@@ -44,19 +44,11 @@ function rateClass(rate: number): string {
 
 const columns: Column<ReportRow>[] = [
   {
-    key: "run_id",
-    header: "RUN",
-    className: "w-[88px]",
-    render: (val) => (
-      <span className="tabular-nums text-[12px] text-muted-foreground">{String(val)}</span>
-    ),
-  },
-  {
     key: "title",
-    header: "执行标题",
+    header: "报告标题",
     // 标题可能很长：截断显示，鼠标移入用 title 给出完整内容
     render: (val) => {
-      const title = (val as string) || "—";
+      const title = formatRunTitle(val as string);
       return (
         <span className="block max-w-[26rem] truncate font-medium text-foreground" title={title}>
           {title}

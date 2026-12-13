@@ -16,7 +16,7 @@ import { useEndpoints } from "@/hooks/use-endpoints";
 import { PageHeader } from "@/components/layout/page-header";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Button } from "@/components/ui/button";
-import { formatRelativeTime } from "@/lib/format";
+import { formatRelativeTime, formatRunTitle } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 interface StatCardProps {
@@ -119,7 +119,7 @@ export default function DashboardPage() {
                   >
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[13px] font-medium leading-5 text-foreground">
-                        {run.title || `执行 ${String(run.id)}`}
+                        {formatRunTitle(run.title)}
                       </p>
                       <p className="truncate text-[11px] leading-4 text-muted-foreground">
                         {run.llm_model || "—"} · {run.tool_call_count} 次工具调用 ·{" "}
