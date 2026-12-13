@@ -12,6 +12,7 @@ import api from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 import type { AgentToolCall, AgentToolCallDetail, ReportDetail } from "@/lib/types";
 import { buildReportHtml, type ReportRequestEntry } from "@/lib/export/report-html";
+import { formatRunTitle } from "@/lib/format";
 import { buildTimestamp, downloadHtml, sanitizeFilename } from "@/lib/export/download";
 
 /** 并发上限：一条 2MB 响应体同时拉 20 条会打满浏览器连接池，4 条是体感与稳定的折中。 */
@@ -109,15 +110,16 @@ export function useReportDownload(): UseReportDownloadResult {
         );
 
         const html = buildReportHtml({
-          runId,
           detail,
           entries,
           exportedAt: new Date(),
         });
 
+        // 文件名用标题（标题已含空间与时间），不再拼内部 RUN ID
+        const timestamp = buildTimestamp();
         const base = sanitizeFilename(
-          `测试报告-RUN${runId}-${detail.run.title || "未命名"}-${buildTimestamp()}`,
-          `测试报告-RUN${runId}`
+          `测试报告-${formatRunTitle(detail.run.title)}-${timestamp}`,
+          `测试报告-${timestamp}`
         );
         downloadHtml(html, `${base}.html`);
 

@@ -12,7 +12,7 @@ import { ReportRequestTable } from "@/components/report/report-request-table.tsx
 import { DownloadReportButton } from "@/components/report/download-report-button.tsx";
 import { Readout, ReadoutBand } from "@/components/shared/readout.tsx";
 import { PageHeader } from "@/components/layout/page-header.tsx";
-import { formatDurationMs, formatFileSize, formatRelativeTime } from "@/lib/format";
+import { formatDurationMs, formatFileSize, formatRelativeTime, formatRunTitle } from "@/lib/format";
 import type { AgentToolCall, ReportConclusion } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -128,7 +128,7 @@ export default function ReportViewPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title={run.title || `执行 ${String(run.id)}`}
+        title={formatRunTitle(run.title)}
         meta={
           <>
             <StatusBadge status={run.status} />

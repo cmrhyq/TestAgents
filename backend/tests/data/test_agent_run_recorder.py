@@ -7,7 +7,9 @@
 from __future__ import annotations
 
 import json
+import re
 from contextlib import contextmanager
+from typing import Any
 
 import pytest
 from sqlalchemy import create_engine, select
@@ -559,3 +561,79 @@ class TestFinish:
         recorder.run_id = 999_999_999
 
         recorder.finish(status="completed")  # 不抛
+
+
+class TestDerivedTitle:
+    """收尾时 `title` 由「空间 · 接口 · 时间」派生，不再是指令摘要。"""
+
+    def _http_outcome(self, endpoint: dict[str, Any] | None = None) -> ToolOutcome:
+        """构造一条 `send_request` 的返回体，`endpoint` 为接口快照。"""
+        payload: dict[str, Any] = {"status_code": 200, "url": "http://api.local/api/v1/balance"}
+        if endpoint is not None:
+            payload["endpoint"] = endpoint
+        return ToolOutcome(ok=True, text=json.dumps(payload))
+
+    def test_title_replaces_instruction_with_space_endpoint_and_time(self, scope):
+        scope_fn, maker = scope
+        recorder = _recorder(scope_fn)
+        run_id = recorder.start(space_id=SPACE_ID, title="帮我测一下余额查询", space_name="计费平台")
+
+        recorder.tool_call(
+            step=1,
+            seq=1,
+            call_id="c1",
+            name="send_request",
+            args={"method": "GET"},
+            outcome=self._http_outcome(
+                {"id": 9, "name": "查询用户余额", "path": "/api/v1/balance", "method": "get"}
+            ),
+            duration_ms=10,
+        )
+        recorder.finish(status="completed")
+
+        title = _run(maker, run_id).title
+        parts = title.split(" · ")
+        assert parts[0] == "计费平台"
+        assert parts[1] == "查询用户余额"
+        assert re.fullmatch(r"\d{2}-\d{2} \d{2}:\d{2}", parts[2]), title
+        # 指令摘要只用于 running 阶段，收尾后必须被派生标题覆盖
+        assert "帮我测一下余额查询" not in title
+
+    def test_title_counts_distinct_endpoints(self, scope):
+        scope_fn, maker = scope
+        recorder = _recorder(scope_fn)
+        run_id = recorder.start(space_id=SPACE_ID, space_name="计费平台")
+
+        for seq, (name, path) in enumerate(
+            [("查询用户余额", "/a"), ("创建订单", "/b"), ("查询用户余额", "/a")], start=1
+        ):
+            recorder.tool_call(
+                step=1,
+                seq=seq,
+                call_id=f"c{seq}",
+                name="send_request",
+                args={"method": "GET"},
+                outcome=self._http_outcome({"id": seq, "name": name, "path": path, "method": "get"}),
+                duration_ms=5,
+            )
+        recorder.finish(status="completed")
+
+        assert _run(maker, run_id).title.split(" · ")[1] == "查询用户余额 等 2 个接口"
+
+    def test_title_without_http_calls(self, scope):
+        scope_fn, maker = scope
+        recorder = _recorder(scope_fn)
+        run_id = recorder.start(space_id=SPACE_ID, space_name="记录空间")
+
+        recorder.tool_call(
+            step=1,
+            seq=1,
+            call_id="c1",
+            name="read_file",
+            args={},
+            outcome=ToolOutcome(ok=True, text="ok"),
+            duration_ms=1,
+        )
+        recorder.finish(status="completed")
+
+        assert _run(maker, run_id).title.split(" · ")[1] == "无接口请求"

@@ -12,7 +12,7 @@ import { QueryErrorState } from "@/components/shared/query-error-state.tsx";
 import { Readout, ReadoutBand } from "@/components/shared/readout.tsx";
 import { PageHeader } from "@/components/layout/page-header.tsx";
 import { ToolCallsTable } from "@/components/report/tool-calls-table.tsx";
-import { formatCost, formatDurationMs, formatTokens } from "@/lib/format";
+import { formatCost, formatDurationMs, formatRunTitle, formatTokens } from "@/lib/format";
 
 /** 执行记录详情页：读数汇总与工具调用留痕。 */
 export default function RunDetailPage() {
@@ -71,7 +71,7 @@ export default function RunDetailPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title={data.title || `执行 ${String(data.id)}`}
+        title={formatRunTitle(data.title)}
         meta={
           <>
             <StatusBadge status={data.status} />

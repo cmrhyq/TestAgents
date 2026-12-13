@@ -36,7 +36,7 @@ class AgentRun(Base):
     conversation_id: Mapped[int | None] = mapped_column(Integer, default=None)
 
     # ── 本轮上下文 ──────────────────────────────────────────────────────
-    # 执行标题，取指令摘要
+    # 执行标题：running 阶段是指令摘要，收尾时被「空间 · 接口 · 时间」派生标题覆盖
     title: Mapped[str] = mapped_column(Text, nullable=False, default="")
     # 工作模式，取值 agent / ask / plan
     mode: Mapped[str] = mapped_column(Text, nullable=False, default="agent")

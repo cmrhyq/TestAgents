@@ -400,6 +400,8 @@ class ChatStreamService:
             conversation_id=conversation_id or None,
             mode=request.mode,
             title=(body.instruction or "").strip().replace("\n", " ")[:50],
+            # 收尾时用它派生标题（空间 · 接口 · 时间），不额外查库
+            space_name=request.space_name,
         )
 
         title_task = self._start_title_task(body, request, conversation_id)

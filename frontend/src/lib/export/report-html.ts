@@ -5,7 +5,7 @@
  * 固定浅色配色，不跟随应用主题，否则深色模式下打印出来是一片黑底。
  */
 import type { AgentToolCall, AgentToolCallDetail, ReportDetail } from "@/lib/types";
-import { formatCost, formatDurationMs, formatJson, formatTokens } from "@/lib/format";
+import { formatCost, formatDurationMs, formatJson, formatRunTitle, formatTokens } from "@/lib/format";
 
 /** 一条请求及其正文；`detail` 为 null 表示正文拉取失败。 */
 export interface ReportRequestEntry {
@@ -14,7 +14,6 @@ export interface ReportRequestEntry {
 }
 
 export interface ReportExportInput {
-  runId: string;
   detail: ReportDetail;
   entries: ReportRequestEntry[];
   exportedAt: Date;
@@ -298,9 +297,9 @@ const STYLE = `
  * Returns:
  *  完整 HTML 文档字符串，可直接写入 Blob 下载。
  */
-export function buildReportHtml({ runId, detail, entries, exportedAt }: ReportExportInput): string {
+export function buildReportHtml({ detail, entries, exportedAt }: ReportExportInput): string {
   const { run, stat } = detail;
-  const title = run.title || `执行 ${runId}`;
+  const title = formatRunTitle(run.title);
 
   const model = [run.llm_provider, run.llm_model].filter(Boolean).join(" / ");
 
@@ -344,7 +343,7 @@ export function buildReportHtml({ runId, detail, entries, exportedAt }: ReportEx
 <body>
 <main>
   <header>
-    <p class="eyebrow">测试报告 · RUN ${escapeHtml(runId)}</p>
+    <p class="eyebrow">测试报告</p>
     <h1>${escapeHtml(title)}</h1>
     <dl class="meta">
       ${metaRows.map(([k, v]) => `<div><dt>${k}</dt><dd>${escapeHtml(v)}</dd></div>`).join("\n      ")}

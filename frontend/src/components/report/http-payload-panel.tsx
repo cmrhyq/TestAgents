@@ -99,7 +99,6 @@ export function HttpPayloadPanel({
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-x-6 gap-y-1 font-mono text-[11px] text-muted-foreground">
-        <span>call_id: {call.call_id || "—"}</span>
         <span>
           第 {call.step_index} 轮 / 第 {call.seq} 次
         </span>
@@ -122,9 +121,6 @@ export function HttpPayloadPanel({
             <span className="font-mono text-muted-foreground">
               {call.endpoint_method || call.http_method || ""} {call.endpoint_path || ""}
             </span>
-            {call.endpoint_id !== null && (
-              <span className="text-muted-foreground">ID {call.endpoint_id}</span>
-            )}
             {call.endpoint_version > 0 && (
               <span className="text-muted-foreground">v{call.endpoint_version}</span>
             )}
