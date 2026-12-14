@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight, Loader2 } from "lucide-react";
 
 import { useReportRequest } from "@/hooks/use-reports.ts";
 import { HttpMethodBadge } from "@/components/shared/http-method-badge.tsx";
-import type { AgentToolCall, ReportRequestEntry } from "@/lib/types.ts";
+import type { AgentToolCall, AgentToolCallDetail, ReportRequestEntry } from "@/lib/types.ts";
 import { formatDateTime, formatDurationMs, formatFileSize, formatRelativeTime } from "@/lib/format";
 import {
   httpResultMeta,
@@ -208,10 +208,49 @@ function RequestRow({ runId, call }: { runId: string | number; call: AgentToolCa
 }
 
 /**
- * 导出文件里的清单：同样的列与行，但不可交互。
+ * 导出文件里的一行：与页面同构，点行就地展开正文。
  *
- * 页面靠点击现拉正文，静态文件没有请求能力：正文随文件一起落盘，
- * 放在表格下方用 `<details>` 收起——表格当索引，正文按需展开。
+ * 正文随文件落盘，所以 `hidden` 的展开行里已经渲染好了内容；
+ * 显隐由 `report-html.tsx` 里那段内联脚本切换，不需要任何数据请求。
+ * `aria-expanded` / `data-report-*` 是脚本的挂点，改样式时别删。
+ */
+function ExportRequestRow({
+  call,
+  detail,
+}: {
+  call: AgentToolCall;
+  detail: AgentToolCallDetail | null;
+}) {
+  return (
+    <>
+      <tr
+        data-report-row=""
+        aria-expanded="false"
+        className="cursor-pointer border-b border-border-subtle transition-colors hover:bg-muted/40"
+      >
+        <td className="w-10 px-4 py-3">
+          <span data-report-chevron="" className="inline-flex items-center text-muted-foreground">
+            <ChevronRight className="h-4 w-4" />
+          </span>
+        </td>
+        <RequestCells call={call} mode="export" />
+      </tr>
+
+      <tr data-report-body="" hidden className="border-b border-border-subtle bg-muted/30">
+        <td colSpan={COLUMN_COUNT} className="px-4 py-4">
+          <HttpPayloadPanel
+            call={detail ?? call}
+            bodyLoaded={detail !== null}
+            interactive={false}
+          />
+        </td>
+      </tr>
+    </>
+  );
+}
+
+/**
+ * 导出文件里的清单：列、行、展开方式与页面一致，只有时间取绝对值和是否现拉正文不同。
  */
 function StaticRequestTable({
   requests,
@@ -229,69 +268,28 @@ function StaticRequestTable({
   }, [entries]);
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <RequestTableHead />
-            <tbody>
-              {requests.map((call) => (
-                <tr key={String(call.id)} className="border-b border-border-subtle last:border-b-0">
-                  <td className="w-10 px-4 py-3" />
-                  <RequestCells call={call} mode="export" />
-                </tr>
-              ))}
-              {requests.length === 0 && (
-                <tr>
-                  <td
-                    colSpan={COLUMN_COUNT}
-                    className="px-4 py-12 text-center text-muted-foreground"
-                  >
-                    {emptyText}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {requests.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <h3 className="text-[13px] font-semibold leading-5 text-foreground">请求与响应正文</h3>
-          {requests.map((call) => {
-            const detail = entryByCallId.get(String(call.id))?.detail ?? null;
-            const status = httpStatusMeta(call.http_status_code);
-            return (
-              <details
+    <div className="w-full overflow-hidden rounded-xl border border-border bg-card shadow-xs">
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <RequestTableHead />
+          <tbody>
+            {requests.map((call) => (
+              <ExportRequestRow
                 key={String(call.id)}
-                className="overflow-hidden rounded-md border border-border bg-card"
-              >
-                <summary className="flex cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
-                  <span className="font-mono tabular-nums">#{call.seq}</span>
-                  <span className="font-medium text-foreground">
-                    {call.endpoint_name || "未关联接口"}
-                  </span>
-                  <span className="font-mono">
-                    {call.http_method || "—"} {call.endpoint_path || call.http_url || "—"}
-                  </span>
-                  <span className={TONE_TEXT[status.tone]}>{status.label}</span>
-                  <span className="tabular-nums">
-                    {formatDurationMs(call.response_time_ms ?? call.duration_ms)}
-                  </span>
-                </summary>
-                <div className="px-3 py-3">
-                  <HttpPayloadPanel
-                    call={detail ?? call}
-                    bodyLoaded={detail !== null}
-                    interactive={false}
-                  />
-                </div>
-              </details>
-            );
-          })}
-        </div>
-      )}
+                call={call}
+                detail={entryByCallId.get(String(call.id))?.detail ?? null}
+              />
+            ))}
+            {requests.length === 0 && (
+              <tr>
+                <td colSpan={COLUMN_COUNT} className="px-4 py-12 text-center text-muted-foreground">
+                  {emptyText}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

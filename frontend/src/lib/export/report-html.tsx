@@ -22,14 +22,49 @@ export interface ReportExportInput {
 /**
  * 打印行为，不含任何视觉样式：颜色与排版一律来自组件 class。
  *
- * 折叠的 `<details>` 打印时必须展开，否则纸上只剩一行 summary。
+ * 折叠的正文行打印时必须展开，否则纸上只剩清单、没有请求与响应。
  */
 const PRINT_CSS = `
 @media print {
   @page { margin: 14mm; }
-  details > *:not(summary) { display: block !important; }
-  details, tr { break-inside: avoid; }
+  tr[data-report-body][hidden] { display: table-row !important; }
+  tr { break-inside: avoid; }
 }`;
+
+/**
+ * 展开行为，同样不含视觉样式：箭头旋转只是一个 transform。
+ *
+ * 页面里箭头靠换图标，导出文件没有 React，用同一朝向的箭头转 90°，
+ * 与页面看到的展开态一致。
+ */
+const ROW_CSS = `
+[data-report-row] { cursor: pointer; }
+[data-report-row] [data-report-chevron] svg { transition: transform 120ms ease; }
+[data-report-row][aria-expanded="true"] [data-report-chevron] svg { transform: rotate(90deg); }
+`;
+
+/**
+ * 点击一行就地展开请求 / 响应正文——与页面完全同构。
+ *
+ * 静态文件没有接口，但正文已随文件写入；这里只切换相邻行的 `hidden`，
+ * 不拉任何数据。事件委托，一个监听覆盖所有行。
+ */
+const ROW_SCRIPT = `
+(function () {
+  document.addEventListener("click", function (event) {
+    var target = event.target;
+    if (!target || !target.closest) return;
+    var row = target.closest("tr[data-report-row]");
+    if (!row) return;
+    var body = row.nextElementSibling;
+    if (!body || !body.hasAttribute("data-report-body")) return;
+    var open = body.hasAttribute("hidden");
+    if (open) body.removeAttribute("hidden");
+    else body.setAttribute("hidden", "");
+    row.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+})();
+`;
 
 function escapeHtml(value: string): string {
   return value
@@ -68,10 +103,12 @@ export function buildReportHtml({ detail, entries, exportedAt }: ReportExportInp
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light">
 <title>${escapeHtml(title)}</title>
-<style>${appCss}${PRINT_CSS}</style>
+<style>${appCss}${ROW_CSS}${PRINT_CSS}</style>
+<noscript><style>tr[data-report-body][hidden] { display: table-row; }</style></noscript>
 </head>
 <body>
 ${body}
+<script>${ROW_SCRIPT}</script>
 </body>
 </html>`;
 }
