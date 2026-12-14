@@ -182,7 +182,7 @@ export default function DashboardPage() {
             <ul className="mt-1.5 flex flex-col gap-1 text-[12px] leading-5 text-muted-foreground">
               <li>· 成功率按 HTTP 2xx 计算</li>
               <li>· 异常指未拿到响应（网络错误 / 参数不合法 / 被拦截）</li>
-              <li>· 报告以一次执行（run）为单位汇总</li>
+              <li>· 报告按一次执行汇总</li>
             </ul>
           </div>
         </section>
