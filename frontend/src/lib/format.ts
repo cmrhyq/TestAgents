@@ -41,6 +41,21 @@ export function formatIsoDate(value: string | null | undefined): string {
 }
 
 /**
+ * 格式化为本地时间 `YYYY-MM-DD HH:mm:ss`；空值或非法时间返回 `--`。
+ *
+ * 导出文件必须用绝对时间：静态报告里的「3 分钟前」会随时间失效。
+ */
+export function formatDateTime(value: string | Date | null | undefined): string {
+  if (!value) return "--";
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return "--";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const ymd = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  const hms = `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  return `${ymd} ${hms}`;
+}
+
+/**
  * 执行 / 报告的展示标题。
  *
  * 标题由后端在收尾时生成（空间 · 测了什么 · 时间），前端不做二次拼接；

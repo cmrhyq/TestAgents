@@ -10,8 +10,12 @@ import { toast } from "sonner";
 
 import api from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
-import type { AgentToolCall, AgentToolCallDetail, ReportDetail } from "@/lib/types";
-import { buildReportHtml, type ReportRequestEntry } from "@/lib/export/report-html";
+import type {
+  AgentToolCall,
+  AgentToolCallDetail,
+  ReportDetail,
+  ReportRequestEntry,
+} from "@/lib/types";
 import { formatRunTitle } from "@/lib/format";
 import { buildTimestamp, downloadHtml, sanitizeFilename } from "@/lib/export/download";
 
@@ -109,6 +113,9 @@ export function useReportDownload(): UseReportDownloadResult {
           }
         );
 
+        // 渲染器按需加载：react-dom/server 与报告 CSS 只在这一刻才需要，
+        // 静态引入会把它们塞进首屏（列表页也会出现下载按钮）。
+        const { buildReportHtml } = await import("@/lib/export/report-html");
         const html = buildReportHtml({
           detail,
           entries,
