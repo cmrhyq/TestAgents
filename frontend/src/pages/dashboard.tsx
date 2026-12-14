@@ -73,7 +73,6 @@ export default function DashboardPage() {
     <div className="flex flex-col gap-5">
       <PageHeader
         title="仪表盘"
-        description="测试空间、接口与执行结果的整体情况。"
         actions={
           <Button asChild variant="outline" size="sm">
             <Link to="/spaces">
