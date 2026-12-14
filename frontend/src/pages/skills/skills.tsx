@@ -32,7 +32,7 @@ export default function SkillsPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="技能管理"
-        description="技能是可复用的测试方法论：选中后其正文会注入 system prompt，声明的工具会收窄本轮可用工具。"
+        description="把测试套路写成技能，选中后 Agent 按它执行。"
       />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -89,7 +89,7 @@ export default function SkillsPage() {
       ) : skills.length === 0 ? (
         <EmptyState
           title="还没有技能"
-          description="内置技能应随代码分发在 backend/skills/ 下；也可以导入 zip 包。"
+          description="导入 zip 技能包，开始按固定套路测试。"
         />
       ) : (
         <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">

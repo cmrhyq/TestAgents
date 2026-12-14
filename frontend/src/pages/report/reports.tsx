@@ -204,10 +204,7 @@ export default function ReportsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        title="测试报告"
-        description="按执行（run）汇总的接口调用记录：一行一次执行，点进去看逐条请求与响应。"
-      />
+      <PageHeader title="测试报告" />
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="w-[180px]">

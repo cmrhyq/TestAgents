@@ -44,7 +44,7 @@ export function ConversationsTab({ spaceId }: { spaceId: string }) {
     return (
       <EmptyState
         title="还没有对话"
-        description="在对话页选择本空间后开始第一次测试对话。"
+        description="说清要测什么，Agent 会自己调用工具去验证。"
         action={
           <Button asChild size="sm">
             <Link to={`/spaces/${spaceId}/chat`}>开始对话</Link>

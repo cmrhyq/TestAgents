@@ -176,7 +176,7 @@ export default function SpacesPage() {
     <div className="flex flex-col gap-4">
       <PageHeader
         title="测试空间"
-        description="每个空间是一个独立的测试工作区：环境、接口、知识库与执行记录相互隔离。"
+        description="每个空间独立存放环境、接口、文档与执行记录。"
       />
 
       <div className="flex flex-wrap items-center gap-2">

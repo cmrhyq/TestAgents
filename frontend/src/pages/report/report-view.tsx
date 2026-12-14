@@ -12,7 +12,13 @@ import { ReportRequestTable } from "@/components/report/report-request-table.tsx
 import { DownloadReportButton } from "@/components/report/download-report-button.tsx";
 import { Readout, ReadoutBand } from "@/components/shared/readout.tsx";
 import { PageHeader } from "@/components/layout/page-header.tsx";
-import { formatDurationMs, formatFileSize, formatRelativeTime, formatRunTitle } from "@/lib/format";
+import {
+  formatDurationMs,
+  formatFileSize,
+  formatModeLabel,
+  formatRelativeTime,
+  formatRunTitle,
+} from "@/lib/format";
 import type { AgentToolCall, ReportConclusion } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -139,7 +145,8 @@ export default function ReportViewPage() {
         description={
           <span className="tabular-nums">
             {run.space_name || "未关联空间"} · {run.environment_name || "未指定环境"} ·{" "}
-            {run.llm_provider || "—"} / {run.llm_model || "—"} · 模式 {run.mode} · 最近请求{" "}
+            {run.llm_provider || "—"} / {run.llm_model || "—"} · 模式 {formatModeLabel(run.mode)} ·
+            最近请求{" "}
             {stat.last_request_at ? formatRelativeTime(stat.last_request_at) : "—"}
           </span>
         }

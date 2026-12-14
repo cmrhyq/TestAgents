@@ -139,7 +139,7 @@ function MemoriesFormContent({ spaceId, memory, onClose }: MemoriesFormContentPr
           label="要点标题"
           required
           error={errors.title?.message}
-          hint="标题会作为注入 prompt 时的要点行，一条记忆只写一个结论"
+          hint="标题是这条记忆的要点，一条只写一个结论"
         >
           <Input
             id="memory-title"
@@ -173,7 +173,7 @@ function MemoriesFormContent({ spaceId, memory, onClose }: MemoriesFormContentPr
           id="memory-content"
           label="内容"
           error={errors.content?.message}
-          hint="内容会原样注入 prompt，写清结论即可，不必复述对话过程"
+          hint="写清结论即可，不必复述对话过程"
         >
           <Textarea
             id="memory-content"
@@ -213,7 +213,7 @@ export function MemoriesFormDialog({
         <DialogHeader className="shrink-0 border-b border-border px-6 py-4">
           <DialogTitle>{isEdit ? "编辑记忆" : "新增记忆"}</DialogTitle>
           <DialogDescription>
-            {isEdit ? "更新记忆的标题、分类与内容。" : "添加一条会注入 system prompt 的长期记忆。"}
+            {isEdit ? "更新记忆的标题、分类与内容。" : "添加一条长期记忆，之后的对话都会带上它。"}
           </DialogDescription>
         </DialogHeader>
         {open && (

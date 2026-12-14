@@ -50,6 +50,39 @@ export function formatRunTitle(title: string | null | undefined): string {
   return (title ?? "").trim() || "未命名执行";
 }
 
+/**
+ * 工作模式的中文标签，对话页模式选择器与报告/执行记录页共用同一份。
+ *
+ * 同一概念只能有一套文案：选择器上叫「执行」，报告里就不能显示 `agent`。
+ */
+export const MODE_LABELS: Record<string, string> = {
+  agent: "执行",
+  ask: "问答",
+  plan: "计划",
+};
+
+/** 触发来源的中文标签；未知取值原样返回，便于发现后端新增来源时漏映射。 */
+const TRIGGER_LABELS: Record<string, string> = {
+  chat: "对话",
+  manual: "手动",
+  scheduled: "定时",
+  ci: "CI",
+};
+
+/** 把 `mode` 原始枚举转成中文标签；空值给占位，未知取值原样返回。 */
+export function formatModeLabel(mode: string | null | undefined): string {
+  const raw = (mode ?? "").trim();
+  if (!raw) return "—";
+  return MODE_LABELS[raw] ?? raw;
+}
+
+/** 把 `trigger_type` 原始枚举转成中文标签；空值给占位，未知取值原样返回。 */
+export function formatTriggerType(triggerType: string | null | undefined): string {
+  const raw = (triggerType ?? "").trim();
+  if (!raw) return "—";
+  return TRIGGER_LABELS[raw] ?? raw;
+}
+
 /** 把字节数格式化为带单位的字符串（B / KB / MB）。 */
 export function formatFileSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
