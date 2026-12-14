@@ -12,7 +12,14 @@ import { QueryErrorState } from "@/components/shared/query-error-state.tsx";
 import { Readout, ReadoutBand } from "@/components/shared/readout.tsx";
 import { PageHeader } from "@/components/layout/page-header.tsx";
 import { ToolCallsTable } from "@/components/report/tool-calls-table.tsx";
-import { formatCost, formatDurationMs, formatRunTitle, formatTokens } from "@/lib/format";
+import {
+  formatCost,
+  formatDurationMs,
+  formatModeLabel,
+  formatRunTitle,
+  formatTokens,
+  formatTriggerType,
+} from "@/lib/format";
 
 /** 执行记录详情页：读数汇总与工具调用留痕。 */
 export default function RunDetailPage() {
@@ -75,8 +82,8 @@ export default function RunDetailPage() {
         meta={
           <>
             <StatusBadge status={data.status} />
-            <Badge variant="info">{data.mode}</Badge>
-            <Badge variant="info">{data.trigger_type}</Badge>
+            <Badge variant="info">{formatModeLabel(data.mode)}</Badge>
+            <Badge variant="info">{formatTriggerType(data.trigger_type)}</Badge>
             {isActive && <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />}
           </>
         }

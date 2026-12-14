@@ -154,7 +154,7 @@ export function KnowledgeTab({ spaceId }: { spaceId: string }) {
       ) : documents.length === 0 ? (
         <EmptyState
           title="还没有文档"
-          description="上传需求文档、接口文档或规范说明，Agent 会用它们回答业务细节。"
+          description="上传需求、接口文档或规范，Agent 回答时会参考。"
         />
       ) : (
         <ul className="divide-y divide-border rounded-[3px] border border-border">
