@@ -79,6 +79,11 @@ interface HttpPayloadPanelProps {
   bodyLoaded: boolean;
   loadingBody?: boolean;
   onRequestBody?: () => void;
+  /**
+   * 是否可交互：页面里正文按需拉取，导出文件是静态 HTML，不能给按钮。
+   * 关闭时正文缺失只留一句说明。
+   */
+  interactive?: boolean;
 }
 
 /**
@@ -91,6 +96,7 @@ export function HttpPayloadPanel({
   bodyLoaded,
   loadingBody = false,
   onRequestBody,
+  interactive = true,
 }: HttpPayloadPanelProps) {
   const detail = bodyLoaded && hasBody(call) ? call : null;
   const assertions = parseAssertions(detail?.assertions_json ?? call.assertions_json);
@@ -138,19 +144,24 @@ export function HttpPayloadPanel({
         </div>
       )}
 
-      {!bodyLoaded && (
-        <div className="flex items-center gap-3 rounded-[3px] border border-dashed border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-          <span>请求 / 响应正文未加载（单条最大 2MB，默认不拉取）。</span>
-          <button
-            type="button"
-            className="font-medium text-accent hover:underline disabled:opacity-50"
-            onClick={onRequestBody}
-            disabled={loadingBody}
-          >
-            {loadingBody ? "加载中…" : "加载正文"}
-          </button>
-        </div>
-      )}
+      {!bodyLoaded &&
+        (interactive ? (
+          <div className="flex items-center gap-3 rounded-[3px] border border-dashed border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+            <span>请求 / 响应正文未加载（单条最大 2MB，默认不拉取）。</span>
+            <button
+              type="button"
+              className="font-medium text-accent hover:underline disabled:opacity-50"
+              onClick={onRequestBody}
+              disabled={loadingBody}
+            >
+              {loadingBody ? "加载中…" : "加载正文"}
+            </button>
+          </div>
+        ) : (
+          <p className="rounded-[3px] border border-dashed border-border bg-muted/30 px-3 py-2 text-xs text-warning">
+            正文获取失败，本条只保留清单信息与结果预览。
+          </p>
+        ))}
 
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="space-y-3">
