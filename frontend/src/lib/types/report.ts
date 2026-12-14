@@ -1,5 +1,5 @@
 import type { Id, PaginatedResponse } from "./common";
-import type { AgentRunBrief, AgentToolCall } from "./agent-run";
+import type { AgentRunBrief, AgentToolCall, AgentToolCallDetail } from "./agent-run";
 
 /**
  * 一次执行里 HTTP 请求的统计读数。
@@ -77,4 +77,14 @@ export interface ReportDetail {
   run: AgentRunBrief;
   stat: ReportStat;
   requests: AgentToolCall[];
+}
+
+/**
+ * 一条请求及其正文，导出 HTML 时按 `requests` 同序装配。
+ *
+ * `detail` 为 null 表示正文拉取失败：文件里标注缺失，不影响其余条目。
+ */
+export interface ReportRequestEntry {
+  call: AgentToolCall;
+  detail: AgentToolCallDetail | null;
 }
