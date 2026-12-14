@@ -1,5 +1,6 @@
 import { ListTodo, MessageSquare, Zap } from "lucide-react";
 
+import { MODE_LABELS } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ConversationMode } from "@/lib/types";
 
@@ -19,19 +20,19 @@ const MODES: ModeOption[] = [
   {
     value: "agent",
     icon: <Zap className="h-3.5 w-3.5" />,
-    label: "执行",
+    label: MODE_LABELS.agent,
     hint: "自动选择工具：查接口、发请求、评估断言并落盘",
   },
   {
     value: "ask",
     icon: <MessageSquare className="h-3.5 w-3.5" />,
-    label: "问答",
+    label: MODE_LABELS.ask,
     hint: "只回答问题，可用工具全为只读，不会发任何请求",
   },
   {
     value: "plan",
     icon: <ListTodo className="h-3.5 w-3.5" />,
-    label: "计划",
+    label: MODE_LABELS.plan,
     hint: "只输出测试计划（接口范围 / 用例矩阵 / 断言策略 / 风险）",
   },
 ];

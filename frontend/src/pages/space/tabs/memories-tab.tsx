@@ -102,7 +102,7 @@ export function MemoriesTab({ spaceId }: { spaceId: string }) {
       ) : memories.length === 0 ? (
         <EmptyState
           title="还没有记忆"
-          description="Agent 在执行过程中会自己记录结论，你也可以手动补充。"
+          description="Agent 执行时会自己记结论，也可以手动补充。"
           action={
             <Button size="sm" onClick={openCreate}>
               <Plus className="h-3.5 w-3.5" />

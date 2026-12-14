@@ -132,7 +132,7 @@ export function HttpPayloadPanel({
               <span>标签: {formatJson(call.endpoint_tags).replace(/\s+/g, " ")}</span>
             )}
             <span className="text-muted-foreground/80">
-              接口快照来自执行时，不随接口后续改名变化
+              接口名称取自执行当时，后续改名不影响这条记录
             </span>
           </div>
         </div>
