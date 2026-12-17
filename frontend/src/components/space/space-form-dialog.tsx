@@ -71,10 +71,7 @@ function SpaceFormContent({ space, onClose }: SpaceFormContentProps) {
 
   const onSubmit = handleSubmit((values) => {
     if (isEdit && space) {
-      updateSpace.mutate(
-        { id: space.id, payload: values },
-        { onSuccess: () => onClose() }
-      );
+      updateSpace.mutate({ id: space.id, payload: values }, { onSuccess: () => onClose() });
     } else {
       // 创建时不带 status，保持后端默认
       const createPayload = {
@@ -92,7 +89,10 @@ function SpaceFormContent({ space, onClose }: SpaceFormContentProps) {
     <form onSubmit={onSubmit} className="space-y-4">
       <div className="space-y-2">
         <label htmlFor="space-name" className="text-sm font-medium">
-          名称 <span className="text-destructive" aria-hidden="true">*</span>
+          名称{" "}
+          <span className="text-destructive" aria-hidden="true">
+            *
+          </span>
         </label>
         <Input
           id="space-name"
@@ -112,11 +112,7 @@ function SpaceFormContent({ space, onClose }: SpaceFormContentProps) {
         <label htmlFor="space-description" className="text-sm font-medium">
           描述
         </label>
-        <Input
-          id="space-description"
-          placeholder="可选描述"
-          {...register("description")}
-        />
+        <Input id="space-description" placeholder="可选描述" {...register("description")} />
         {errors.description && (
           <p role="alert" className="text-xs text-destructive">
             {errors.description.message}

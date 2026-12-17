@@ -158,10 +158,7 @@ export function DataTable<T extends object>({
                   {columns.map((col) => {
                     const value = getNestedValue(row, col.key);
                     return (
-                      <td
-                        key={col.key}
-                        className={cn("px-3 py-2.5 leading-5", col.className)}
-                      >
+                      <td key={col.key} className={cn("px-3 py-2.5 leading-5", col.className)}>
                         {col.render ? col.render(value, row) : String(value ?? "")}
                       </td>
                     );

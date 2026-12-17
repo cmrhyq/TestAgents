@@ -134,9 +134,7 @@ class TestTagFilter:
         _, any_total = service.list_endpoints(SPACE_ID, None, None, 1, 20, tags=["用户", "鉴权"])
         assert any_total == 3
 
-        items, all_total = service.list_endpoints(
-            SPACE_ID, None, None, 1, 20, tags=["用户", "鉴权"], tags_mode="all"
-        )
+        items, all_total = service.list_endpoints(SPACE_ID, None, None, 1, 20, tags=["用户", "鉴权"], tags_mode="all")
         assert all_total == 1
         assert items[0].path == "/both"
 

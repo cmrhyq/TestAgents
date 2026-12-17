@@ -584,9 +584,7 @@ class TestDerivedTitle:
             call_id="c1",
             name="send_request",
             args={"method": "GET"},
-            outcome=self._http_outcome(
-                {"id": 9, "name": "查询用户余额", "path": "/api/v1/balance", "method": "get"}
-            ),
+            outcome=self._http_outcome({"id": 9, "name": "查询用户余额", "path": "/api/v1/balance", "method": "get"}),
             duration_ms=10,
         )
         recorder.finish(status="completed")

@@ -29,16 +29,12 @@ def migrate_v4(engine: Engine) -> None:
     """删除 report 表并补齐报告聚合所需索引（幂等）。"""
     with engine.begin() as conn:
         dropped_rows = 0
-        has_report = conn.execute(
-            text("SELECT name FROM sqlite_master WHERE type='table' AND name='report'")
-        ).scalar()
+        has_report = conn.execute(text("SELECT name FROM sqlite_master WHERE type='table' AND name='report'")).scalar()
         if has_report:
             dropped_rows = int(conn.execute(text("SELECT COUNT(*) FROM report")).scalar() or 0)
             conn.execute(text("DROP TABLE report"))
 
-        conn.execute(
-            text("CREATE INDEX IF NOT EXISTS idx_atc_tool_run ON agent_tool_call(tool_name, run_id)")
-        )
+        conn.execute(text("CREATE INDEX IF NOT EXISTS idx_atc_tool_run ON agent_tool_call(tool_name, run_id)"))
 
     if has_report:
         logger.warning(

@@ -198,9 +198,7 @@ class TestManage:
         doc = lexical_kb.ingest(SPACE_ID, "a.md", "第一版内容".encode())
 
         # 磁盘上的文件被替换后重索引
-        (tmp_path / "workspaces" / str(SPACE_ID) / "docs" / "a.md").write_text(
-            "第二版内容", encoding="utf-8"
-        )
+        (tmp_path / "workspaces" / str(SPACE_ID) / "docs" / "a.md").write_text("第二版内容", encoding="utf-8")
         lexical_kb.reindex(doc.id)
 
         hits = lexical_kb.search(SPACE_ID, "第二版")

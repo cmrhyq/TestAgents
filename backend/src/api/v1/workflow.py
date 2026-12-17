@@ -28,7 +28,7 @@ class UploadOpenAPIResponse(BaseModel):
 
 @router.post("/upload/openapi", response_model=UploadOpenAPIResponse)
 async def upload_openapi(
-        file: UploadFile = File(..., description="OpenAPI 文档文件（JSON/YAML）"),
+    file: UploadFile = File(..., description="OpenAPI 文档文件（JSON/YAML）"),
 ):
     """上传 OpenAPI 文档并落盘，返回服务器路径供后续解析。
 

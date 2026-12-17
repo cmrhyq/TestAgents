@@ -36,7 +36,7 @@ def _check_tags(tags: list[str]) -> list[str]:
             raise ValueError(f"单个标签不能超过 {TAG_MAX_LENGTH} 个字符：{tag[:20]}…")
         for char in TAG_FORBIDDEN_CHARS:
             if char in tag:
-                raise ValueError(f'标签不能包含双引号或反斜杠：{tag}')
+                raise ValueError(f"标签不能包含双引号或反斜杠：{tag}")
         key = tag.lower()
         if key in seen:
             continue

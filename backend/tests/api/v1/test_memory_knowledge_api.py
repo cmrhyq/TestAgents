@@ -101,9 +101,7 @@ class TestMemoryApi:
         assert item["tags"] == ["auth"]
 
     def test_update(self, client):
-        created = client.post(
-            f"/api/v1/spaces/{SPACE_ID}/memories", json={"title": "旧", "content": "a"}
-        ).json()
+        created = client.post(f"/api/v1/spaces/{SPACE_ID}/memories", json={"title": "旧", "content": "a"}).json()
 
         updated = client.put(f"/api/v1/memories/{created['id']}", json={"title": "新", "content": "b"})
 
@@ -112,18 +110,14 @@ class TestMemoryApi:
         assert updated.json()["content"] == "b"
 
     def test_soft_delete_hides_from_list(self, client):
-        created = client.post(
-            f"/api/v1/spaces/{SPACE_ID}/memories", json={"title": "待删", "content": "x"}
-        ).json()
+        created = client.post(f"/api/v1/spaces/{SPACE_ID}/memories", json={"title": "待删", "content": "x"}).json()
 
         assert client.delete(f"/api/v1/memories/{created['id']}").status_code == 204
 
         assert client.get(f"/api/v1/spaces/{SPACE_ID}/memories").json()["total"] == 0
 
     def test_invalid_category_rejected(self, client):
-        response = client.post(
-            f"/api/v1/spaces/{SPACE_ID}/memories", json={"title": "t", "category": "nonsense"}
-        )
+        response = client.post(f"/api/v1/spaces/{SPACE_ID}/memories", json={"title": "t", "category": "nonsense"})
         assert response.status_code == 422
 
     def test_unknown_memory_404(self, client):
@@ -183,9 +177,7 @@ class TestKnowledgeApi:
             files={"file": ("a.md", "订单查询接口返回订单列表".encode(), "text/markdown")},
         )
 
-        response = client.post(
-            f"/api/v1/spaces/{SPACE_ID}/documents/search", json={"query": "订单查询", "top_k": 3}
-        )
+        response = client.post(f"/api/v1/spaces/{SPACE_ID}/documents/search", json={"query": "订单查询", "top_k": 3})
 
         assert response.status_code == 200
         assert response.json()["hits"]
@@ -212,7 +204,5 @@ class TestKnowledgeApi:
         response = client.post(f"/api/v1/documents/{doc['id']}/reindex")
 
         assert response.status_code == 200
-        hits = client.post(
-            f"/api/v1/spaces/{SPACE_ID}/documents/search", json={"query": "第二版"}
-        ).json()["hits"]
+        hits = client.post(f"/api/v1/spaces/{SPACE_ID}/documents/search", json={"query": "第二版"}).json()["hits"]
         assert hits

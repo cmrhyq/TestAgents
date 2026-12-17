@@ -133,8 +133,8 @@ def delete_space(space_id: int, db: Session = Depends(get_db)):
 
 @router.post("/parse/openapi/{space_id}", response_model=ParseOpenAPIRequest)
 async def parse_openapi(
-        space_id: int,
-        file: UploadFile = File(..., description="OpenAPI 文档文件（JSON/YAML）"),
+    space_id: int,
+    file: UploadFile = File(..., description="OpenAPI 文档文件（JSON/YAML）"),
 ):
     """上传并解析 OpenAPI 文档，将接口定义写入该空间。
 

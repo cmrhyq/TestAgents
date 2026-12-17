@@ -13,8 +13,7 @@ const api = axios.create({
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    const message =
-      error.response?.data?.detail || error.message || "请求失败";
+    const message = error.response?.data?.detail || error.message || "请求失败";
     console.error("[API Error]", message);
     return Promise.reject(error);
   }

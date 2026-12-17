@@ -190,9 +190,7 @@ export function EndpointsTab({
 
       {selectedTags.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="text-xs text-muted-foreground">
-            标签筛选
-          </span>
+          <span className="text-xs text-muted-foreground">标签筛选</span>
           {selectedTags.map((tag) => (
             <button
               key={tag}

@@ -47,12 +47,7 @@ class AgentRunRepository(BaseRepository[AgentRun]):
         Returns:
             按创建时间倒序的执行记录列表
         """
-        stmt = (
-            select(AgentRun)
-            .where(AgentRun.space_id == space_id)
-            .order_by(AgentRun.created_at.desc())
-            .limit(limit)
-        )
+        stmt = select(AgentRun).where(AgentRun.space_id == space_id).order_by(AgentRun.created_at.desc()).limit(limit)
         return list(self._session.scalars(stmt).all())
 
     def get_by_ids(self, run_ids: list[int]) -> list[AgentRun]:
@@ -160,9 +155,13 @@ class AgentRunRepository(BaseRepository[AgentRun]):
         """
         from sqlalchemy import func
 
-        stmt = select(func.count()).select_from(AgentRun).where(
-            AgentRun.status.in_(TERMINAL_STATUSES),
-            AgentRun.created_at < cutoff,
+        stmt = (
+            select(func.count())
+            .select_from(AgentRun)
+            .where(
+                AgentRun.status.in_(TERMINAL_STATUSES),
+                AgentRun.created_at < cutoff,
+            )
         )
         if space_id is not None:
             stmt = stmt.where(AgentRun.space_id == space_id)

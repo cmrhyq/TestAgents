@@ -72,10 +72,7 @@ def make_fs_tools(space_id: int | str, workspace: WorkspaceManager | None = None
             return f"错误: 读取失败 - {exc}"
 
         if len(content) > MAX_READ_CHARS:
-            return (
-                f"[文件过大({len(content)}字符)，已截断至前 {MAX_READ_CHARS} 字符]\n"
-                f"{content[:MAX_READ_CHARS]}"
-            )
+            return f"[文件过大({len(content)}字符)，已截断至前 {MAX_READ_CHARS} 字符]\n{content[:MAX_READ_CHARS]}"
         return content
 
     @tool

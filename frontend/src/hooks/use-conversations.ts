@@ -70,10 +70,7 @@ export function useConversationMessages(id: string | number | null | undefined) 
  *
  * 供侧栏展示，不支持分页；查询键与 `useConversations` 相互独立。
  */
-export function useSpaceConversations(
-  spaceId: string | number | null | undefined,
-  pageSize = 50
-) {
+export function useSpaceConversations(spaceId: string | number | null | undefined, pageSize = 50) {
   return useQuery<ConversationListResponse>({
     queryKey: queryKeys.conversations.bySpace(spaceId),
     queryFn: async () => {

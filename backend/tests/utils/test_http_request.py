@@ -547,4 +547,3 @@ class TestHeaderEncoding:
 
         with pytest.raises(ValueError, match="ASCII"):
             _sanitize_headers({"测试": "x"})
-

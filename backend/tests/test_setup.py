@@ -95,9 +95,7 @@ class TestImportConventions:
     def test_src_has_no_bare_first_party_imports(self, project_root):
         offenders = self._offenders(project_root / "src")
 
-        assert offenders == [], "以下导入缺少 src. 前缀，会导致 python app.py 启动失败:\n" + "\n".join(
-            offenders
-        )
+        assert offenders == [], "以下导入缺少 src. 前缀，会导致 python app.py 启动失败:\n" + "\n".join(offenders)
 
     def test_tests_have_no_bare_first_party_imports(self, project_root):
         offenders = self._offenders(project_root / "tests")
