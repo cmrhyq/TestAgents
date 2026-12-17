@@ -9,6 +9,7 @@
 
 from __future__ import annotations
 
+import re
 import shutil
 from datetime import datetime
 from pathlib import Path
@@ -24,6 +25,15 @@ logger = get_logger(__name__)
 
 class PathEscapeError(ValueError):
     """路径越出空间工作目录。"""
+
+
+#: 任意宿主系统下都应拒绝的 Windows 绝对路径形态：盘符前缀（含 ``C:file``）或 UNC
+_WINDOWS_ABS_PREFIX = re.compile(r"^(?:[A-Za-z]:|\\\\)")
+
+
+def _looks_like_windows_abs(raw: str) -> bool:
+    """判断字符串是否带 Windows 盘符或 UNC 前缀，不受宿主操作系统影响。"""
+    return _WINDOWS_ABS_PREFIX.match(raw) is not None
 
 
 class WorkspaceManager:
@@ -67,8 +77,10 @@ class WorkspaceManager:
             return self.space_dir(space_id).resolve()
 
         candidate = Path(raw)
-        # Windows 下 "C:\x" 在 POSIX 语义里不是绝对路径，必须显式判盘符
-        if candidate.is_absolute() or candidate.drive:
+        # Windows 盘符 / UNC 路径在 POSIX 语义里不算绝对路径（``Path("C:\\x").drive`` 为空，
+        # ``\\\\server\\share`` 也不以斜杠开头），必须按字面形态显式拒绝，否则同一份
+        # 输入在 Linux 上会被当成相对文件名放行，沙箱规则随宿主系统漂移。
+        if candidate.is_absolute() or candidate.drive or _looks_like_windows_abs(raw):
             raise PathEscapeError(f"禁止使用绝对路径: {relative}")
 
         base = self.space_dir(space_id).resolve()

@@ -35,7 +35,11 @@ def session_factory(tmp_path):
 
 @pytest.fixture()
 def client(session_factory) -> Generator[TestClient, None, None]:
-    """把数据库依赖指向临时库的客户端。"""
+    """把数据库依赖指向临时库的客户端。
+
+    不进入 ``with TestClient(app)``：上下文会触发 lifespan，进而初始化真实库并
+    预热 LLM Router；CI 上没有本地 ``config/config.yaml``，单测不应依赖它。
+    """
     from app import app
 
     def _get_db() -> Generator[Session, None, None]:
@@ -50,9 +54,10 @@ def client(session_factory) -> Generator[TestClient, None, None]:
             session.close()
 
     app.dependency_overrides[get_db] = _get_db
-    with TestClient(app) as test_client:
-        yield test_client
-    app.dependency_overrides.pop(get_db, None)
+    try:
+        yield TestClient(app)
+    finally:
+        app.dependency_overrides.pop(get_db, None)
 
 
 def _payload(path: str, tags: list[str], method: str = "GET") -> dict:

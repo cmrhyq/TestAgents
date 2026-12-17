@@ -58,7 +58,7 @@ jobs:
         run: uv run --no-sync ruff format --check .
 
   # --------------------------------------------------------------------------
-  # Job 2: Unit tests (matrix: Python 3.10 / 3.11 / 3.12)
+  # Job 2: Unit tests (matrix: Python 3.11 / 3.12)
   # --------------------------------------------------------------------------
   test:
     name: Test (Python ${{ matrix.python-version }})
@@ -67,7 +67,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        python-version: ["3.10", "3.11", "3.12"]
+        python-version: ["3.11", "3.12"]
     defaults:
       run:
         working-directory: backend

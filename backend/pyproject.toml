@@ -20,7 +20,7 @@ name = "testagents"
 dynamic = ["version"]                # 版本号从 src/__init__.py 动态读取
 description = "LLM-driven API automation testing agent — natural language to parse, generate, execute, and report."
 license = "Apache-2.0"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 authors = [
     { name = "cmrhyq", email = "cmrhyq@gmail.com" },
 ]
@@ -30,7 +30,6 @@ classifiers = [
     "Intended Audience :: Developers",
     "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Topic :: Software Development :: Testing",

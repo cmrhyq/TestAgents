@@ -1,4 +1,4 @@
-from src.data.enum.base import StrEnum
+from enum import StrEnum
 
 
 class Mode(StrEnum):
