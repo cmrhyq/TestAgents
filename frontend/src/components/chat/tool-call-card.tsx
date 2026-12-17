@@ -38,7 +38,9 @@ export function ToolCallCard({ call }: { call: ToolCallRecord }) {
           )}
         />
         <Terminal className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-        <span className="truncate font-mono text-[12px] font-medium text-foreground">{call.name}</span>
+        <span className="truncate font-mono text-[12px] font-medium text-foreground">
+          {call.name}
+        </span>
         <span className="ml-auto shrink-0 text-[11px] tabular-nums text-muted-foreground">
           {duration}
         </span>

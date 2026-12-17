@@ -52,10 +52,7 @@ DialogContent.displayName = DialogPrimitive.Content.displayName;
 
 function DialogHeader({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return (
-    <div
-      className={cn("flex flex-col gap-1 text-center sm:text-left", className)}
-      {...props}
-    />
+    <div className={cn("flex flex-col gap-1 text-center sm:text-left", className)} {...props} />
   );
 }
 DialogHeader.displayName = "DialogHeader";

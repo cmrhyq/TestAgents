@@ -42,9 +42,13 @@ export function useToggleSkill(spaceId?: string | number | null) {
 
   return useMutation<Skill, Error, { name: string; enabled: boolean }>({
     mutationFn: async ({ name, enabled }) => {
-      const { data } = await api.patch<Skill>(`/skills/${name}`, { enabled }, {
-        params: spaceId ? { space_id: spaceId } : undefined,
-      });
+      const { data } = await api.patch<Skill>(
+        `/skills/${name}`,
+        { enabled },
+        {
+          params: spaceId ? { space_id: spaceId } : undefined,
+        }
+      );
       return data;
     },
     onSuccess: (_data, variables) => {

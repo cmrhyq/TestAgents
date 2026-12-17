@@ -32,7 +32,11 @@ interface EnvironmentFormContentProps {
 
 const environmentSchema = z.object({
   name: z.string().trim().min(1, "请输入环境名称").max(50, "名称不能超过 50 字"),
-  base_url: z.string().trim().min(1, "请输入基础 URL").url("请输入有效的 URL，如 https://api.example.com"),
+  base_url: z
+    .string()
+    .trim()
+    .min(1, "请输入基础 URL")
+    .url("请输入有效的 URL，如 https://api.example.com"),
   description: z.string().max(200, "描述不能超过 200 字").optional(),
   variables: z.string().refine(isValidJson, "变量必须是合法 JSON"),
   is_default: z.boolean(),
@@ -83,7 +87,10 @@ function EnvironmentFormContent({ spaceId, environment, onClose }: EnvironmentFo
     <form onSubmit={onSubmit} className="space-y-4">
       <div className="space-y-2">
         <label htmlFor="env-name" className="text-sm font-medium">
-          名称 <span className="text-destructive" aria-hidden="true">*</span>
+          名称{" "}
+          <span className="text-destructive" aria-hidden="true">
+            *
+          </span>
         </label>
         <Input
           id="env-name"
@@ -101,7 +108,10 @@ function EnvironmentFormContent({ spaceId, environment, onClose }: EnvironmentFo
 
       <div className="space-y-2">
         <label htmlFor="env-base-url" className="text-sm font-medium">
-          基础 URL <span className="text-destructive" aria-hidden="true">*</span>
+          基础 URL{" "}
+          <span className="text-destructive" aria-hidden="true">
+            *
+          </span>
         </label>
         <Input
           id="env-base-url"
@@ -121,11 +131,7 @@ function EnvironmentFormContent({ spaceId, environment, onClose }: EnvironmentFo
         <label htmlFor="env-description" className="text-sm font-medium">
           描述
         </label>
-        <Input
-          id="env-description"
-          placeholder="可选描述"
-          {...register("description")}
-        />
+        <Input id="env-description" placeholder="可选描述" {...register("description")} />
         {errors.description && (
           <p role="alert" className="text-xs text-destructive">
             {errors.description.message}

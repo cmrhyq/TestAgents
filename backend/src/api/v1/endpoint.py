@@ -50,7 +50,9 @@ def list_endpoints(
     method: str | None = Query(default=None, description="HTTP 方法筛选"),
     keyword: str | None = Query(default=None, description="关键字搜索，覆盖名称、路径、摘要、方法与标签"),
     tags: str | None = Query(default=None, description="标签筛选，多个用英文逗号分隔，如 `用户,鉴权`"),
-    tags_mode: str = Query(default="any", pattern="^(any|all)$", description="标签匹配方式：any 命中任一，all 需全部命中"),
+    tags_mode: str = Query(
+        default="any", pattern="^(any|all)$", description="标签匹配方式：any 命中任一，all 需全部命中"
+    ),
     status: int | None = Query(default=None, description="数据状态筛选，不传则不过滤"),
     page: int = Query(default=1, ge=1, description="页码"),
     page_size: int = Query(default=20, ge=1, le=100, description="每页数量"),

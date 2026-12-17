@@ -55,9 +55,7 @@ def make_db_tools(space_id: int | str, session_scope: SessionScope | None = None
 
         if tag:
             keyword = tag.strip().lower()
-            endpoints = [
-                ep for ep in endpoints if keyword in {item.lower() for item in as_str_list(ep.tags)}
-            ]
+            endpoints = [ep for ep in endpoints if keyword in {item.lower() for item in as_str_list(ep.tags)}]
 
         payload = [
             {
@@ -91,10 +89,7 @@ def make_db_tools(space_id: int | str, session_scope: SessionScope | None = None
         if endpoint is None:
             logger.warning("接口不存在", space_id=str(space_id), endpoint_id=str(endpoint_id))
             return json.dumps(
-                {
-                    "error": f"当前空间下不存在 ID 为 {endpoint_id} 的启用接口，"
-                    "请先用 get_space_endpoints 确认清单"
-                },
+                {"error": f"当前空间下不存在 ID 为 {endpoint_id} 的启用接口，请先用 get_space_endpoints 确认清单"},
                 ensure_ascii=False,
             )
 
@@ -131,10 +126,7 @@ def search_space(keyword: str = "") -> str:
     with _default_session_scope()() as session:  # noqa: SIM117
         service = SpaceService(session)
         results, _ = service.list_spaces(keyword or None, None, 1, 20)
-        spaces = [
-            {"id": space.id, "name": space.name, "description": space.description}
-            for space in results
-        ]
+        spaces = [{"id": space.id, "name": space.name, "description": space.description} for space in results]
     return json.dumps(spaces, ensure_ascii=False)
 
 
@@ -200,9 +192,7 @@ def _build_response_digest(responses_json: str) -> list[dict[str, Any]]:
             for name, prop in list(properties.items())[:_MAX_SCHEMA_FIELDS]:
                 if not isinstance(prop, dict):
                     continue
-                entry["fields"].append(
-                    {"name": name, "type": prop.get("type", "object"), "required": name in required}
-                )
+                entry["fields"].append({"name": name, "type": prop.get("type", "object"), "required": name in required})
             if entry["fields"]:
                 break
         digest.append(entry)

@@ -70,9 +70,7 @@ class EndpointRepository(BaseRepository[Endpoint]):
         Returns:
             SQLAlchemy 过滤表达式；``tags`` 为空时返回 None
         """
-        conditions = [
-            Endpoint.tags.like(_tag_pattern(tag), escape=_TAG_LIKE_ESCAPE) for tag in tags if tag
-        ]
+        conditions = [Endpoint.tags.like(_tag_pattern(tag), escape=_TAG_LIKE_ESCAPE) for tag in tags if tag]
         if not conditions:
             return None
         return and_(*conditions) if match_all else or_(*conditions)

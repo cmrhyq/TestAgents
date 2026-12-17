@@ -9,6 +9,7 @@ import pytest
 from langchain_core.messages import AIMessage
 
 from src.core.config import AppConfig, TitleConfig
+from src.data.constant.conversation import TITLE_FALLBACK_MAX_CHARS
 from src.data.enum.conversation import TitleSource
 from src.data.models.conversation import Conversation
 from src.data.services.conversation_service import ConversationService
@@ -94,9 +95,9 @@ class TestFallback:
     """输入截断兜底。"""
 
     def test_truncates_long_input(self):
-        title = fallback_title("长" * 100)
+        title = fallback_title("长" * (TITLE_FALLBACK_MAX_CHARS + 50))
 
-        assert len(title) == 31
+        assert len(title) == TITLE_FALLBACK_MAX_CHARS + 1
         assert title.endswith("…")
 
     def test_empty_input_uses_placeholder(self):

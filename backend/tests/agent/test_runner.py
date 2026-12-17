@@ -29,6 +29,7 @@ from src.agent.tools.registry import ToolBundle
 # 假模型：按剧本逐轮流式吐出 chunk
 # ---------------------------------------------------------------------------
 
+
 class FakeModel:
     """按剧本回放的假模型。
 
@@ -61,9 +62,7 @@ def text_turn(*parts: str) -> list[AIMessageChunk]:
     return [AIMessageChunk(content=part) for part in parts]
 
 
-def tool_turn(
-    calls: list[tuple[str, dict]], *, text: str = "", prefix: str = "call"
-) -> list[AIMessageChunk]:
+def tool_turn(calls: list[tuple[str, dict]], *, text: str = "", prefix: str = "call") -> list[AIMessageChunk]:
     """一轮带工具调用的输出，`calls` 为 `(工具名, 参数)` 列表。
 
     参数拆成两段发送，用于覆盖流式分片合并。
@@ -77,17 +76,13 @@ def tool_turn(
         chunks.append(
             AIMessageChunk(
                 content="",
-                tool_call_chunks=[
-                    {"name": name, "args": payload[:half], "id": f"{prefix}-{index}", "index": index}
-                ],
+                tool_call_chunks=[{"name": name, "args": payload[:half], "id": f"{prefix}-{index}", "index": index}],
             )
         )
         chunks.append(
             AIMessageChunk(
                 content="",
-                tool_call_chunks=[
-                    {"name": None, "args": payload[half:], "id": None, "index": index}
-                ],
+                tool_call_chunks=[{"name": None, "args": payload[half:], "id": None, "index": index}],
             )
         )
     return chunks
@@ -96,6 +91,7 @@ def tool_turn(
 # ---------------------------------------------------------------------------
 # 假工具
 # ---------------------------------------------------------------------------
+
 
 @tool
 def echo(value: str) -> str:
@@ -154,6 +150,7 @@ async def collect(model: FakeModel, request: RunRequest | None = None, **kwargs:
 # ---------------------------------------------------------------------------
 # 测试
 # ---------------------------------------------------------------------------
+
 
 class TestPlainText:
     """纯文本回复：事件序列与首轮消息组装。"""
@@ -244,9 +241,7 @@ class TestSingleTool:
 
     async def test_partial_json_args_are_merged(self):
         """分片传参需拼成完整 dict，否则工具会收到空参数。"""
-        model = FakeModel(
-            [tool_turn([("echo", {"value": "一段比较长的值用来触发分片"})]), text_turn("ok")]
-        )
+        model = FakeModel([tool_turn([("echo", {"value": "一段比较长的值用来触发分片"})]), text_turn("ok")])
 
         events = await collect(model, bundle=make_bundle())
 

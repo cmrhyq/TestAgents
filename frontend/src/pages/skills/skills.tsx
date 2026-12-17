@@ -30,10 +30,7 @@ export default function SkillsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        title="技能管理"
-        description="把测试套路写成技能，选中后 Agent 按它执行。"
-      />
+      <PageHeader title="技能管理" description="把测试套路写成技能，选中后 Agent 按它执行。" />
 
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
@@ -87,10 +84,7 @@ export default function SkillsPage() {
           ))}
         </div>
       ) : skills.length === 0 ? (
-        <EmptyState
-          title="还没有技能"
-          description="导入 zip 技能包，开始按固定套路测试。"
-        />
+        <EmptyState title="还没有技能" description="导入 zip 技能包，开始按固定套路测试。" />
       ) : (
         <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
           {skills.map((skill) => {

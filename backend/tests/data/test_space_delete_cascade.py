@@ -218,10 +218,13 @@ class TestVectorCollectionCleanup:
     def test_skips_when_chroma_disabled(self, monkeypatch):
         touched: list[str] = []
         self._patch_config(monkeypatch, enabled=False)
-        self._patch_manager(monkeypatch, SimpleNamespace(
-            list_collections=lambda: touched.append("list") or [],
-            delete_collection=lambda name: touched.append(name),
-        ))
+        self._patch_manager(
+            monkeypatch,
+            SimpleNamespace(
+                list_collections=lambda: touched.append("list") or [],
+                delete_collection=lambda name: touched.append(name),
+            ),
+        )
 
         SpaceService._drop_vector_collection(SPACE_ID)
 
@@ -230,10 +233,13 @@ class TestVectorCollectionCleanup:
     def test_drops_existing_collection(self, monkeypatch):
         deleted: list[str] = []
         self._patch_config(monkeypatch, enabled=True)
-        self._patch_manager(monkeypatch, SimpleNamespace(
-            list_collections=lambda: [f"space_knowledge_{SPACE_ID}"],
-            delete_collection=lambda name: deleted.append(name),
-        ))
+        self._patch_manager(
+            monkeypatch,
+            SimpleNamespace(
+                list_collections=lambda: [f"space_knowledge_{SPACE_ID}"],
+                delete_collection=lambda name: deleted.append(name),
+            ),
+        )
 
         SpaceService._drop_vector_collection(SPACE_ID)
 
@@ -242,10 +248,13 @@ class TestVectorCollectionCleanup:
     def test_missing_collection_is_skipped(self, monkeypatch):
         deleted: list[str] = []
         self._patch_config(monkeypatch, enabled=True)
-        self._patch_manager(monkeypatch, SimpleNamespace(
-            list_collections=lambda: [],
-            delete_collection=lambda name: deleted.append(name),
-        ))
+        self._patch_manager(
+            monkeypatch,
+            SimpleNamespace(
+                list_collections=lambda: [],
+                delete_collection=lambda name: deleted.append(name),
+            ),
+        )
 
         SpaceService._drop_vector_collection(SPACE_ID)
 
@@ -256,10 +265,13 @@ class TestVectorCollectionCleanup:
             raise RuntimeError("chroma down")
 
         self._patch_config(monkeypatch, enabled=True)
-        self._patch_manager(monkeypatch, SimpleNamespace(
-            list_collections=lambda: [f"space_knowledge_{SPACE_ID}"],
-            delete_collection=_boom,
-        ))
+        self._patch_manager(
+            monkeypatch,
+            SimpleNamespace(
+                list_collections=lambda: [f"space_knowledge_{SPACE_ID}"],
+                delete_collection=_boom,
+            ),
+        )
 
         # 不应抛异常
         SpaceService._drop_vector_collection(SPACE_ID)

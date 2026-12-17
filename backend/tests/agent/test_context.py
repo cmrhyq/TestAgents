@@ -81,7 +81,7 @@ class TestOrdering:
         prompt = build_system_prompt(
             SNAPSHOT,
             policy_for("plan"),
-            skill_blocks="<skill name=\"x\">SKILL_BODY</skill>",
+            skill_blocks='<skill name="x">SKILL_BODY</skill>',
         )
 
         assert prompt.index("计划模式") < prompt.index("SKILL_BODY")
@@ -90,7 +90,7 @@ class TestOrdering:
         prompt = build_system_prompt(
             SNAPSHOT,
             policy_for("agent"),
-            skill_blocks="<skill name=\"x\">SKILL_BODY</skill>",
+            skill_blocks='<skill name="x">SKILL_BODY</skill>',
         )
 
         assert prompt.index("只用测试账号") < prompt.index("SKILL_BODY")
@@ -100,7 +100,7 @@ class TestTruncation:
     """超长输入的裁剪顺序与长度上限。"""
 
     def test_long_skills_trimmed_first(self):
-        huge_skill = "<skill name=\"x\">" + "技" * (AGENT_MAX_PROMPT_CHARS * 2) + "</skill>"
+        huge_skill = '<skill name="x">' + "技" * (AGENT_MAX_PROMPT_CHARS * 2) + "</skill>"
 
         prompt = build_system_prompt(SNAPSHOT, policy_for("agent"), skill_blocks=huge_skill)
 

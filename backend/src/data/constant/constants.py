@@ -1,5 +1,4 @@
-"""工作流层常量与枚举。
-"""
+"""工作流层常量与枚举。"""
 
 # SSE模式类型
 SSE_MEDIA_TYPE = "text/event-stream; charset=utf-8"

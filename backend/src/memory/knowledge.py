@@ -222,16 +222,12 @@ class KnowledgeBase:
 
         chroma_ids = [hit["id"] for hit in raw_hits]
         with self._session_scope() as session:
-            rows = session.scalars(
-                select(KnowledgeChunk).where(KnowledgeChunk.chroma_id.in_(chroma_ids))
-            ).all()
+            rows = session.scalars(select(KnowledgeChunk).where(KnowledgeChunk.chroma_id.in_(chroma_ids))).all()
             chunk_map = {row.chroma_id: row for row in rows}
             doc_ids = {row.document_id for row in rows}
             docs = {
                 doc.id: doc.filename
-                for doc in session.scalars(
-                    select(KnowledgeDocument).where(KnowledgeDocument.id.in_(doc_ids))
-                ).all()
+                for doc in session.scalars(select(KnowledgeDocument).where(KnowledgeDocument.id.in_(doc_ids))).all()
             }
 
         hits: list[SearchHit] = []
@@ -265,9 +261,7 @@ class KnowledgeBase:
             doc_ids = {c.document_id for c in candidates}
             docs = {
                 doc.id: doc.filename
-                for doc in session.scalars(
-                    select(KnowledgeDocument).where(KnowledgeDocument.id.in_(doc_ids))
-                ).all()
+                for doc in session.scalars(select(KnowledgeDocument).where(KnowledgeDocument.id.in_(doc_ids))).all()
             }
 
         tokens = _tokenize(query)
@@ -332,9 +326,7 @@ class KnowledgeBase:
         with self._session_scope() as session:
             return list(
                 session.scalars(
-                    select(KnowledgeChunk)
-                    .where(KnowledgeChunk.document_id == document_id)
-                    .order_by(KnowledgeChunk.seq)
+                    select(KnowledgeChunk).where(KnowledgeChunk.document_id == document_id).order_by(KnowledgeChunk.seq)
                 ).all()
             )
 
@@ -426,8 +418,7 @@ class KnowledgeBase:
             ids=ids,
             documents=pieces,
             metadatas=[
-                {"space_id": int(space_id), "document_id": document_id, "seq": seq}
-                for seq in range(len(pieces))
+                {"space_id": int(space_id), "document_id": document_id, "seq": seq} for seq in range(len(pieces))
             ],
         )
         return ids
@@ -573,6 +564,7 @@ def _guess_mime(suffix: str) -> str:
 
 def _default_session_scope() -> SessionScope:
     """返回默认 Session 上下文工厂，每次调用新开一个会话。"""
+
     def _scope() -> AbstractContextManager[Session]:
         from src.core.database.database_manager import get_db_manager
 

@@ -68,9 +68,7 @@ def parse_skill_md(text: str) -> SkillManifest:
     if not name:
         raise SkillManifestError("SKILL.md 缺少必填字段 name")
     if not SKILL_NAME_PATTERN.match(name):
-        raise SkillManifestError(
-            f"name 格式非法: {name}（要求小写字母/数字/连字符，1-64 位，如 api-test-design）"
-        )
+        raise SkillManifestError(f"name 格式非法: {name}（要求小写字母/数字/连字符，1-64 位，如 api-test-design）")
 
     description = str(meta.get("description") or "").strip()
     if not description:

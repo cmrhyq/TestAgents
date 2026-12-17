@@ -13,6 +13,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from src.api.deps import get_db
+from src.data.constant.conversation import TITLE_FALLBACK_MAX_CHARS
 from src.data.models.base import Base
 
 SPACE_ID = 8090
@@ -162,10 +163,10 @@ class TestConversationCrud:
 
     def test_long_title_is_truncated(self, client, append_message):
         cid = _create(client)["id"]
-        append_message(cid, "user", "长" * 100)
+        append_message(cid, "user", "长" * (TITLE_FALLBACK_MAX_CHARS + 50))
 
         title = client.get(f"/api/v1/conversations/{cid}").json()["title"]
-        assert len(title) <= 31
+        assert len(title) == TITLE_FALLBACK_MAX_CHARS + 1
         assert title.endswith("…")
 
     def test_delete_removes_conversation(self, client):

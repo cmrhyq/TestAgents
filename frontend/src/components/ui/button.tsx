@@ -13,8 +13,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         // 主行动：单色实心，不用彩色强调
-        default:
-          "bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/85",
+        default: "bg-primary text-primary-foreground hover:bg-primary/90 active:bg-primary/85",
         secondary: "border border-border bg-muted text-foreground hover:bg-hover-strong",
         outline: "border border-border bg-card text-foreground hover:bg-hover",
         ghost: "text-muted-foreground hover:bg-hover hover:text-foreground",

@@ -88,12 +88,12 @@ class SkillRegistry:
         """返回全局行与指定空间的行；``space_id`` 为 None 时只返回全局行。"""
         stmt = select(Skill).where(Skill.space_id.is_(None))
         if space_id is not None:
-            stmt = select(Skill).where(
-                (Skill.space_id == int(space_id)) | (Skill.space_id.is_(None))
-            )
+            stmt = select(Skill).where((Skill.space_id == int(space_id)) | (Skill.space_id.is_(None)))
         return list(self._session.scalars(stmt).all())
 
     def _find(self, name: str, space_id: int | str | None) -> Skill | None:
         """按 skill 名与空间定位唯一行，不跨空间回退。"""
-        stmt = select(Skill).where(Skill.name == name, Skill.space_id == (int(space_id) if space_id is not None else None))
+        stmt = select(Skill).where(
+            Skill.name == name, Skill.space_id == (int(space_id) if space_id is not None else None)
+        )
         return self._session.scalars(stmt).first()

@@ -44,9 +44,7 @@ export function buildEndpointColumns({
     {
       key: "path",
       header: "路径",
-      render: (_, row) => (
-        <span className="text-xs text-muted-foreground">{row.path}</span>
-      ),
+      render: (_, row) => <span className="text-xs text-muted-foreground">{row.path}</span>,
     },
     {
       key: "method",

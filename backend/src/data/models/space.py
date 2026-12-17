@@ -43,8 +43,6 @@ class Space(Base):
     agent_runs: Mapped[list[AgentRun]] = relationship(back_populates="space", cascade="all, delete-orphan")
     conversations: Mapped[list[Conversation]] = relationship(back_populates="space", cascade="all, delete-orphan")
     memories: Mapped[list[SpaceMemory]] = relationship(back_populates="space", cascade="all, delete-orphan")
-    documents: Mapped[list[KnowledgeDocument]] = relationship(
-        back_populates="space", cascade="all, delete-orphan"
-    )
+    documents: Mapped[list[KnowledgeDocument]] = relationship(back_populates="space", cascade="all, delete-orphan")
 
     __table_args__ = (Index("idx_space_name", "name"),)

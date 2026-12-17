@@ -258,7 +258,6 @@ class LongTermMemory:
         with self._session_scope() as session:
             return list(session.scalars(stmt).all())
 
-
     def count(self, space_id: int | str) -> int:
         """统计空间下未软删的记忆条数。"""
         return len(self.list(space_id, limit=10_000))

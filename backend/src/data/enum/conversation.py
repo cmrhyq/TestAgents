@@ -1,4 +1,4 @@
-from enum import StrEnum
+from src.data.enum.base import StrEnum
 
 
 class TitleSource(StrEnum):

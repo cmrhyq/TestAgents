@@ -50,7 +50,7 @@ export function SpaceSelector({
   const isEmpty = !isLoading && !isError && spaces.length === 0;
   const isDisabled = disabled || isError || isEmpty;
 
-  const label = isLoading ? "加载中…" : current?.name ?? placeholder;
+  const label = isLoading ? "加载中…" : (current?.name ?? placeholder);
 
   return (
     <DropdownMenu>
@@ -82,9 +82,7 @@ export function SpaceSelector({
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent className="min-w-[220px] shadow-popover" align="start">
-        <div className="px-2.5 pb-1 pt-2 text-xs font-medium text-muted-foreground">
-          工作空间
-        </div>
+        <div className="px-2.5 pb-1 pt-2 text-xs font-medium text-muted-foreground">工作空间</div>
         {spaces.length === 0 ? (
           <DropdownMenuItem disabled className="text-muted-foreground">
             暂无可用空间，请先在仪表盘创建

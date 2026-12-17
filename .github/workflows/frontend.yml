@@ -1,18 +1,26 @@
 # ============================================================================
 # GitHub Actions CI — Frontend (React + TypeScript)
-# Triggered on changes to frontend/ directory.
-# Jobs: lint, type-check, build
+# Triggered on changes to frontend/ or this workflow file.
+# Jobs: lint, format check, type-check, build
 # ============================================================================
 
 name: Frontend CI
 
 on:
   push:
-    branches: ["*"]
-    paths: ["frontend/**"]
+    branches: ["**"]
+    paths:
+      - "frontend/**"
+      - ".github/workflows/frontend.yml"
   pull_request:
     branches: [main]
-    paths: ["frontend/**"]
+    paths:
+      - "frontend/**"
+      - ".github/workflows/frontend.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 concurrency:
   group: frontend-${{ github.ref }}
@@ -27,9 +35,9 @@ jobs:
       run:
         working-directory: frontend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -39,13 +47,13 @@ jobs:
         run: npm ci
 
       - name: ESLint
-        run: npx eslint src/
+        run: npm run lint
 
       - name: Prettier check
-        run: npx prettier --check 'src/**/*.{ts,tsx,css,json}'
+        run: npm run format:check
 
       - name: TypeScript type check
-        run: npx tsc --noEmit
+        run: npm run type-check
 
       - name: Build
         run: npm run build

@@ -23,10 +23,7 @@ export function AppLayout() {
       <Sidebar collapsed={sidebarCollapsed} onCollapse={() => setSidebarCollapsed(true)} />
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <TopBar
-          showExpand={sidebarCollapsed}
-          onExpandSidebar={() => setSidebarCollapsed(false)}
-        />
+        <TopBar showExpand={sidebarCollapsed} onExpandSidebar={() => setSidebarCollapsed(false)} />
         <main id="main-content" className="relative flex flex-1 flex-col overflow-y-auto">
           <div className="mx-auto flex w-full max-w-[1400px] flex-1 flex-col px-5 py-6 lg:px-8 lg:py-8">
             <ErrorBoundary>

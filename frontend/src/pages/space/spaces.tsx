@@ -174,10 +174,7 @@ export default function SpacesPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader
-        title="测试空间"
-        description="每个空间独立存放环境、接口、文档与执行记录。"
-      />
+      <PageHeader title="测试空间" description="每个空间独立存放环境、接口、文档与执行记录。" />
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative w-full max-w-[320px]">

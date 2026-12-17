@@ -186,7 +186,7 @@ class WorkflowService:
                 filename=filename,
                 space_id=space_id,
                 endpoint_count=len(endpoint_list),
-                environment_count=len(env_list)
+                environment_count=len(env_list),
             )
 
             return {"endpoint_count": len(endpoint_list), "space_id": space_id}
