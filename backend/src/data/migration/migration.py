@@ -28,6 +28,8 @@ EXPECTED_TABLES = [
     "knowledge_document",
     "knowledge_chunk",
     "skill",
+    # v7 新增：两阶段导入预览会话
+    "import_preview",
 ]
 
 
