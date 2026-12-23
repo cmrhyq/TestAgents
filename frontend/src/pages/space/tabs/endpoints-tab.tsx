@@ -11,13 +11,14 @@ import {
 } from "@/components/ui/dropdown-menu.tsx";
 import { DataTable } from "@/components/shared/data-table.tsx";
 import { ConfirmDeleteDialog } from "@/components/shared/confirm-delete-dialog.tsx";
-import { useParseOpenAPI } from "@/hooks/use-workflows.ts";
+import { usePreviewOpenAPI } from "@/hooks/use-imports.ts";
 import { useEndpointTags, useEndpoints, useDeleteEndpoint } from "@/hooks/use-endpoints.ts";
+import { ImportPreviewDialog } from "@/components/importer/import-preview-dialog.tsx";
 import { useDebouncedValue } from "@/hooks/use-debounced-value.ts";
 import { usePagination } from "@/hooks/use-pagination.ts";
 import { toTagsParam } from "@/lib/endpoint-tags.ts";
 import { buildEndpointColumns } from "../columns";
-import type { Endpoint } from "@/lib/types.ts";
+import type { Endpoint, ImportPreviewResponse } from "@/lib/types.ts";
 
 const PAGE_SIZE = 10;
 
@@ -79,8 +80,10 @@ export function EndpointsTab({
   const { data: tagOptions = [] } = useEndpointTags(spaceId);
 
   // 雪花 ID 超出 JS 安全整数范围，必须以 string 透传，禁止 Number() 转换以免丢精度
-  const { mutate: importOpenAPI, isPending: isImporting } = useParseOpenAPI(String(spaceId));
+  const { mutate: previewOpenAPI, isPending: isPreviewing } = usePreviewOpenAPI(String(spaceId));
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [importFileName, setImportFileName] = useState("");
+  const [importPreview, setImportPreview] = useState<ImportPreviewResponse | null>(null);
 
   const columns = useMemo(
     () =>
@@ -102,7 +105,12 @@ export function EndpointsTab({
     if (selected) {
       const formData = new FormData();
       formData.append("file", selected);
-      importOpenAPI(formData);
+      previewOpenAPI(formData, {
+        onSuccess: (data) => {
+          setImportFileName(selected.name);
+          setImportPreview(data);
+        },
+      });
     }
     e.target.value = "";
   };
@@ -176,9 +184,9 @@ export function EndpointsTab({
             size="sm"
             variant="outline"
             onClick={() => fileInputRef.current?.click()}
-            disabled={isImporting}
+            disabled={isPreviewing}
           >
-            {isImporting ? (
+            {isPreviewing ? (
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
             ) : (
               <FolderInput className="mr-2 h-4 w-4" />
@@ -239,6 +247,20 @@ export function EndpointsTab({
           onChange: setPage,
           onPageSizeChange: setPageSize,
         }}
+      />
+
+      <ImportPreviewDialog
+        key={importPreview?.import_id ?? "empty"}
+        open={!!importPreview}
+        onOpenChange={(open) => {
+          if (!open) {
+            setImportPreview(null);
+            setImportFileName("");
+          }
+        }}
+        spaceId={spaceId}
+        fileName={importFileName}
+        preview={importPreview}
       />
 
       <ConfirmDeleteDialog

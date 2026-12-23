@@ -21,6 +21,11 @@ export const queryKeys = {
     tags: (spaceId: ResourceId | null | undefined) => ["endpoints", "tags", spaceId] as const,
   },
   environments: createResourceKeys("environments"),
+  imports: {
+    all: ["imports"] as const,
+    endpoints: (importId: string, params?: unknown) =>
+      ["imports", importId, "endpoints", params] as const,
+  },
   agentRuns: {
     ...createResourceKeys("agent-runs"),
     toolCalls: (runId: ResourceId, includeBody: boolean) =>
