@@ -10,14 +10,19 @@ from starlette.concurrency import run_in_threadpool
 
 from src.api.deps import get_db
 from src.data.enum import TestStatus
+from src.data.schemas.importer import (
+    ImportCommitRequest,
+    ImportEndpointSelection,
+    ImportSelection,
+)
 from src.data.schemas.space import (
     SpaceCreate,
     SpaceListResponse,
     SpaceResponse,
     SpaceUpdate,
 )
-from src.data.services import SpaceService
-from src.data.services.workflow_service import WorkflowService
+from src.data.services import ImportService, SpaceService
+from src.data.services.import_service import MAX_FILE_SIZE
 from src.workspace.manager import get_workspace_manager
 
 router = APIRouter(prefix="/spaces", tags=["空间管理"])
@@ -135,14 +140,16 @@ def delete_space(space_id: int, db: Session = Depends(get_db)):
 async def parse_openapi(
     space_id: int,
     file: UploadFile = File(..., description="OpenAPI 文档文件（JSON/YAML）"),
+    db: Session = Depends(get_db),
 ):
-    """上传并解析 OpenAPI 文档，将接口定义写入该空间。
+    """上传并解析 OpenAPI 文档，将全部识别条目写入该空间（兼容旧版一键导入）。
 
-    解析在线程池中执行，避免阻塞事件循环。
+    内部改为调用两阶段导入：预览后按全选提交，行为与旧版保持一致。
 
     Args:
         space_id: 目标空间 ID
         file: OpenAPI 文档文件，支持 JSON 与 YAML
+        db: 请求级数据库会话
 
     Returns:
         解析结果，含成功状态、提示信息与导入的接口数量
@@ -150,14 +157,23 @@ async def parse_openapi(
     Raises:
         ValidationError: 文件名为空、后缀非 JSON/YAML 或解析失败，返回 HTTP 422
     """
-    service = WorkflowService()
-    content = await file.read()
-    result = await run_in_threadpool(service.parse_openapi, space_id, file.filename or "", content)
+    content = await file.read(MAX_FILE_SIZE + 1)
+    service = ImportService(db)
+    preview = await run_in_threadpool(service.preview, space_id, file.filename or "", content, 1, 1)
+    await run_in_threadpool(
+        service.commit,
+        space_id,
+        preview.import_id,
+        ImportCommitRequest(
+            environments=ImportSelection(mode="all"),
+            endpoints=ImportEndpointSelection(mode="all"),
+        ),
+    )
 
     return ParseOpenAPIRequest(
         status=TestStatus.COMPLETED.value,
         message=f"文档 {file.filename} 解析成功",
-        endpoints_count=result["endpoint_count"],
+        endpoints_count=preview.stats.endpoints,
     )
 
 
