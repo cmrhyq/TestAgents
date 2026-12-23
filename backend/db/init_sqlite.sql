@@ -94,6 +94,28 @@ CREATE INDEX IF NOT EXISTS idx_endpoint_space ON endpoint (space_id);
 CREATE INDEX IF NOT EXISTS idx_endpoint_operation_id ON endpoint (operation_id);
 
 -- ============================================================================
+-- 导入预览会话表 (import_preview)
+--    两阶段导入：token 绑定空间与 TTL，解析结果正文存于 payload_path 指向的 JSON 文件
+-- ============================================================================
+CREATE TABLE IF NOT EXISTS import_preview
+(
+    id           INTEGER PRIMARY KEY,                                   -- 主键，next_id() 生成
+    token        TEXT    NOT NULL UNIQUE,                               -- 预览会话令牌（UUID）
+    space_id     INTEGER NOT NULL,                                      -- 所属空间，space.id；级联删除
+    filename     TEXT    NOT NULL,                                      -- 原始文件名
+    status       TEXT    NOT NULL DEFAULT 'pending',                    -- pending/committing/committed/cancelled
+    summary_json TEXT    NOT NULL DEFAULT '{}',                         -- 文档元信息与统计 JSON
+    payload_path TEXT    NOT NULL,                                      -- 预览 IR 文件路径
+    expires_at   TEXT    NOT NULL,                                      -- 过期时间，超时清理
+    created_at   TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%f', 'now', 'localtime')),
+    updated_at   TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%f', 'now', 'localtime')),
+    FOREIGN KEY (space_id) REFERENCES space (id) ON DELETE CASCADE
+);
+
+CREATE INDEX IF NOT EXISTS idx_import_preview_space ON import_preview (space_id);
+CREATE INDEX IF NOT EXISTS idx_import_preview_expires ON import_preview (expires_at);
+
+-- ============================================================================
 -- 4. Agent 执行记录表 (agent_run)
 --    一轮 ReAct 对话 = 一条记录，含工具调用统计与 LLM 成本归因
 --    统计列在收尾时一次算出并冗余落库，列表页不再聚合明细表
