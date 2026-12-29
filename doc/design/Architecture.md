@@ -5,7 +5,8 @@
 > 关键机制为什么这样设计。不含未来规划。
 >
 > 关联文档：[数据库设计](DatabaseDesign.md) · [ER 图](ER.md) · [系统流程图](SystemFlowchart.md) ·
-> [模式设计](Mode-System-Design.md) · [页面设计准则](UI-Design-Guidelines.md) · [变更日志](../CHANGELOG.md)
+> [模式设计](Mode-System-Design.md) · [页面设计准则](UI-Design-Guidelines.md) ·
+> [结构化用例模型](Testcase-Model.md)（规范先行，尚未实现） · [变更日志](../CHANGELOG.md)
 
 ---
 
